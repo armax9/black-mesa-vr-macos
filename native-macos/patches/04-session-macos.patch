@@ -1,0 +1,48 @@
+diff --git a/src/bmvr_session_log.cpp b/src/bmvr_session_log.cpp
+index 8d74c4e..8cfd27c 100644
+--- a/src/bmvr_session_log.cpp
++++ b/src/bmvr_session_log.cpp
+@@ -1,7 +1,11 @@
+ #include "bmvr_session_log.h"
++#ifdef BMVR_NATIVE_SESSION
++namespace bmvr::session { void WriteNative(const std::string& line); }
++#else
+ #include "bmvr_flags.h"
+ #include <Windows.h>
+ #include <share.h>
++#endif
+ #include <cmath>
+ #include <cstdio>
+ #include <mutex>
+@@ -10,6 +14,9 @@ namespace bmvr::session
+ {
+     namespace
+     {
++#ifdef BMVR_NATIVE_SESSION
++        void WriteLine(const std::string& line) { WriteNative(line); }
++#else
+         constexpr int kFormat = 1;   // see bmvr_session_log.h before changing a field
+         std::mutex g_Mutex;
+         FILE* g_File = nullptr;
+@@ -36,6 +43,7 @@ namespace bmvr::session
+             std::fflush(g_File);   // a line every 10 s at most: cheap, and a crash keeps everything before it
+         }
+ 
++#endif
+         void AppendEscaped(std::string& out, const char* s)
+         {
+             out.push_back('"');
+@@ -103,6 +111,7 @@ namespace bmvr::session
+         return *this;
+     }
+ 
++#ifndef BMVR_NATIVE_SESSION
+     void Start(const char* release, const char* commit)
+     {
+         std::wstring dir = GameDirPath();
+@@ -119,4 +128,5 @@ namespace bmvr::session
+         Line("start").Int("format", kFormat).Str("release", release).Str("commit", commit)
+             .Str("game", game.empty() ? "bms" : game.c_str()).Str("time", time).Num("render_scale", g_RenderScale);
+     }
++#endif
+ }

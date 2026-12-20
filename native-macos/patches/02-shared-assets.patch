@@ -1,0 +1,1644 @@
+diff --git a/src/vr.cpp b/src/vr.cpp
+index 941ee3e..c4f68da 100644
+--- a/src/vr.cpp
++++ b/src/vr.cpp
+@@ -18325,54 +18325,8 @@ void VR::ClassifyViewmodel(const char* modelName, ViewmodelClass& out)
+     m[n] = 0;
+     auto has = [&](const char* s) { return std::strstr(m, s) != nullptr; };
+ 
+-    // Plan Â§7: L4D2 empirical position tables (HMD-tuned starting point).
+-    // DME bake rest is logged via NoteViewmodelWeaponBake for pivot diagnosis
+-    // only â not 1:1 with L4D2 offsets (implementation-plan Â§7 evidence).
+-    // 2026-11-03: glock/357/MP5/shotgun/crossbow angles re-tuned in the HMD
+-    // so the sights line up with the aim dot (laser beam on, right eye).
+-    // 2026-11-08: tau ax -1.5 -> -5.5 (tuned in the HMD).
+-    // 2026-08-28 HMD-saved numpad extras baked into this table. Live
+-    // extras in VR/viewmodel_offsets.txt still add on top.
+-    if (has("crowbar") || has("wrench"))
+-    {
+-        // ox 12.5 is half an inch back from the 12 / Touch 17.5 pose.
+-        // oy 8 is half an inch left of 7.5; 9 was too far left.
+-        // Positive ox pulls back. Positive oy subtracts along controller right.
+-        // oz -12 -> -8.5 (2026-11-18): with the crowbar's own right hand the
+-        // fist sat ~8 cm above the controller, the gun fists ~2 cm below
+-        // (log "fist vs controller", same pose: glock fwd -9.9 up -0.3, MP5
+-        // -10.5/-2.2, crowbar was -6.1/+5.9, now -9.9/-2.2).
+-        out.ox = 12.5f; out.oy = 8.f; out.oz = -8.5f; out.ax = -24.5f; out.ay = -6.5f; out.az = -6.f; out.numpadKey = "crowbar"; out.crowbar = true;
+-    }
+-    else if (has("glock") || has("pistol") || has("9mm") || has("beretta"))
+-    { out.ox = 16.5f; out.oy = 4.f; out.oz = -7.f; out.ax = 0.f; out.numpadKey = "glock"; out.glock = true; }
+-    else if (has("357") || has("python") || has("revolver"))
+-    { out.ox = 10.f; out.oy = 3.5f; out.oz = -5.5f; out.ax = 0.5f; out.numpadKey = "357"; out.revolver = true; }
+-    else if (has("mp5") || has("smg") || has("mp5k"))
+-    { out.ox = 9.f; out.oy = 4.5f; out.oz = -9.f; out.ax = 2.f; out.ay = -1.25f; out.numpadKey = "mp5"; }  // yaw -1.5 -> -1.25 (user headset tune 2026-12-11)
+-    else if (has("shotgun") || has("spas") || has("pump"))
+-    { out.ox = 9.f; out.oy = 8.f; out.oz = -9.5f; out.ax = -1.5f; out.ay = -4.5f; out.numpadKey = "shotgun"; }
+-    else if (has("crossbow"))
+-    { out.ox = 12.5f; out.oy = 11.35f; out.oz = -13.f; out.ax = 1.5f; out.ay = -3.5f; out.az = -3.f; out.numpadKey = "crossbow"; out.crossbow = true; }
+-    else if (has("rpg") || has("rocket"))
+-    { out.ox = 12.f; out.oy = 10.5f; out.oz = -6.5f; out.ax = -1.f; out.numpadKey = "rpg"; }
+-    else if (has("gauss") || has("tau"))
+-    { out.ox = 15.f; out.oy = 11.5f; out.oz = -16.5f; out.ax = -5.5f; out.ay = -8.f; out.numpadKey = "gauss"; }
+-    else if (has("egon") || has("gluon"))
+-    { out.ox = 19.f; out.oy = 8.f; out.oz = -2.f; out.ax = -1.5f; out.ay = -2.f; out.numpadKey = "gluon"; }
+-    else if (has("hgun") || has("hive") || has("hornet"))
+-    { out.ox = 19.5f; out.oy = 11.34f; out.oz = -17.69f; out.ax = -1.5f; out.ay = -2.f; out.numpadKey = "hgun"; }
+-    else if (has("grenade") || has("frag"))
+-        // Turned by AlignWristToReference (hooks.cpp) when its own hand shows.
+-    { out.ox = 15.f; out.oy = 6.5f; out.oz = -8.f; out.numpadKey = "grenade"; }
+-    else if (has("satchel"))
+-    { out.ox = 19.f; out.oy = -10.f; out.oz = -12.f; out.numpadKey = "satchel"; }
+-    else if (has("tripmine") || has("trip"))
+-    { out.ox = 12.5f; out.oy = 4.5f; out.oz = -9.5f; out.numpadKey = "tripmine"; }
+-    else if (has("squeak") || has("snark"))
+-    { out.ox = 15.f; out.oy = 7.5f; out.oz = -6.5f; out.numpadKey = "snark"; }
+-    else
+-        out.numpadKey = "default";
++#include "vr_base_weapon_pose.inc"
++
+     // Black Mesa: Blue Shift's own .357 sits 4.3 model units further forward
+     // in its idle than Black Mesa's (tools/mdl_anim.py), so the revolver and
+     // its hand came out ~7 cm ahead of the controller (log 2026-12-01: fist
+diff --git a/src/vr_bm_hands.cpp b/src/vr_bm_hands.cpp
+index 1eba9bd..4e42ee6 100644
+--- a/src/vr_bm_hands.cpp
++++ b/src/vr_bm_hands.cpp
+@@ -4,12 +4,15 @@
+ 
+ #include "vr_bm_hands.h"
+ 
++#ifdef BMVR_STANDALONE_HANDS
++#include "native_hand_platform.h"
++#else
+ #include "bmvr_flags.h"
+ #include "bmvr_gamefiles.h"
+ #include "game.h"
+-#include "vr_reload_ghost.h"
+-
+ #include <Windows.h>
++#endif
++#include "vr_reload_ghost.h"
+ 
+ #include <algorithm>
+ #include <cctype>
+@@ -556,9 +559,13 @@ namespace
+ 
+     std::filesystem::path GameDir()
+     {
++#ifdef BMVR_STANDALONE_HANDS
++        return bmvr::BaseAssets63();
++#else
+         wchar_t exeBuf[MAX_PATH]{};
+         GetModuleFileNameW(nullptr, exeBuf, MAX_PATH);
+         return std::filesystem::path(exeBuf).parent_path() / "bms";
++#endif
+     }
+ 
+     bool LoadSource(std::string& err)
+@@ -909,12 +916,24 @@ namespace
+ bool BmHands::GhostPart(int part, VrHandMeshAsset& out, std::string& error)
+ {
+     std::lock_guard<std::mutex> lock(g_Mutex);
++#ifdef BMVR_STANDALONE_HANDS
++    // Native loose magazines use a separate mesh from the seated viewmodel.
++    // Reuse the stock VPK parser, excluding the crossbow bolt descendants.
++    const bool emptyXbow = part == ReloadGhost::kCount;
++    if (emptyXbow && !bmvr::IsBlueShift())
++        part = ReloadGhost::kXbowMag;
++#endif
+     if (part < 0 || part >= ReloadGhost::kCount)
+     {
+         error = "bad part";
+         return false;
+     }
++#ifdef BMVR_STANDALONE_HANDS
++    static GhostCache emptyCache;
++    GhostCache& cache = emptyXbow ? emptyCache : g_Ghost[part];
++#else
+     GhostCache& cache = g_Ghost[part];
++#endif
+     if (cache.tried)
+     {
+         if (cache.ok)
+@@ -924,7 +943,11 @@ bool BmHands::GhostPart(int part, VrHandMeshAsset& out, std::string& error)
+         return cache.ok;
+     }
+     cache.tried = true;
+-    const ReloadGhost::PartDef& def = ReloadGhost::Def(part);
++    auto def = ReloadGhost::Def(part);
++#ifdef BMVR_STANDALONE_HANDS
++    if (emptyXbow)
++        def.withChildren = false;
++#endif
+     // No such part in the running game (Blue Shift: no crossbow handle, no
+     // stand-in glock round). Its null model crashed Blue Shift on the first
+     // glove load (strlen in std::string, 2026-12-02).
+diff --git a/src/vr_hands.cpp b/src/vr_hands.cpp
+index 32e0993..239ec52 100644
+--- a/src/vr_hands.cpp
++++ b/src/vr_hands.cpp
+@@ -58,456 +58,7 @@ namespace
+     constexpr float kEyeZNear = 7.f;
+     constexpr float kEyeZFar = 28377.f;
+ 
+-    int FindNameIndex(const std::vector<std::string>& names, const std::string& name)
+-    {
+-        for (size_t i = 0; i < names.size(); ++i)
+-        {
+-            if (names[i] == name)
+-                return static_cast<int>(i);
+-        }
+-        return -1;
+-    }
+-
+-    VrHandMatrix4 BuildBindLocalMatrix(const VrHandMeshAsset& asset, int joint)
+-    {
+-        const int parent = asset.jointParents[static_cast<size_t>(joint)];
+-        if (parent >= 0 && parent < static_cast<int>(asset.inverseBindMatrices.size()))
+-        {
+-            return VrHandMath::Multiply(
+-                asset.inverseBindMatrices[static_cast<size_t>(parent)],
+-                asset.bindMatrices[static_cast<size_t>(joint)]);
+-        }
+-        return asset.bindMatrices[static_cast<size_t>(joint)];
+-    }
+-
+-    VrHandMatrix4 MakeLocalYRotation(float radians)
+-    {
+-        VrHandMatrix4 out = VrHandMath::Identity();
+-        const float c = std::cos(radians);
+-        const float s = std::sin(radians);
+-        VrHandMath::Set(out, 0, 0, c);
+-        VrHandMath::Set(out, 0, 2, s);
+-        VrHandMath::Set(out, 2, 0, -s);
+-        VrHandMath::Set(out, 2, 2, c);
+-        return out;
+-    }
+-
+-    // Rotation (column vectors) turning unit vector a towards unit vector b
+-    // by `weight` of the angle between them.
+-    VrHandMatrix4 MakeTurnTowards(const float a[3], const float b[3], float weight)
+-    {
+-        VrHandMatrix4 out = VrHandMath::Identity();
+-        float axis[3] = { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+-        const float s = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+-        const float c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+-        if (s < 1e-6f)
+-            return out;
+-        for (float& v : axis)
+-            v /= s;
+-        const float ang = std::atan2(s, c) * weight;
+-        const float ca = std::cos(ang), sa = std::sin(ang), t = 1.f - ca;
+-        const float x = axis[0], y = axis[1], z = axis[2];
+-        VrHandMath::Set(out, 0, 0, t * x * x + ca);     VrHandMath::Set(out, 0, 1, t * x * y - sa * z); VrHandMath::Set(out, 0, 2, t * x * z + sa * y);
+-        VrHandMath::Set(out, 1, 0, t * x * y + sa * z); VrHandMath::Set(out, 1, 1, t * y * y + ca);     VrHandMath::Set(out, 1, 2, t * y * z - sa * x);
+-        VrHandMath::Set(out, 2, 0, t * x * z - sa * y); VrHandMath::Set(out, 2, 1, t * y * z + sa * x); VrHandMath::Set(out, 2, 2, t * z * z + ca);
+-        return out;
+-    }
+-
+-    // Rotation about a unit axis (joint frame).
+-    VrHandMatrix4 MakeAxisRotation(const float axis[3], float radians)
+-    {
+-        VrHandMatrix4 out = VrHandMath::Identity();
+-        const float ca = std::cos(radians), sa = std::sin(radians), t = 1.f - ca;
+-        const float x = axis[0], y = axis[1], z = axis[2];
+-        VrHandMath::Set(out, 0, 0, t * x * x + ca);     VrHandMath::Set(out, 0, 1, t * x * y - sa * z); VrHandMath::Set(out, 0, 2, t * x * z + sa * y);
+-        VrHandMath::Set(out, 1, 0, t * x * y + sa * z); VrHandMath::Set(out, 1, 1, t * y * y + ca);     VrHandMath::Set(out, 1, 2, t * y * z - sa * x);
+-        VrHandMath::Set(out, 2, 0, t * x * z - sa * y); VrHandMath::Set(out, 2, 1, t * y * z + sa * x); VrHandMath::Set(out, 2, 2, t * z * z + ca);
+-        return out;
+-    }
+-
+-    VrHandMatrix4 MakeLocalZRotation(float radians)
+-    {
+-        VrHandMatrix4 out = VrHandMath::Identity();
+-        const float c = std::cos(radians);
+-        const float s = std::sin(radians);
+-        VrHandMath::Set(out, 0, 0, c);
+-        VrHandMath::Set(out, 0, 1, -s);
+-        VrHandMath::Set(out, 1, 0, s);
+-        VrHandMath::Set(out, 1, 1, c);
+-        return out;
+-    }
+-
+-    // L4D2VR VrHandSkeletonRuntime::BuildSummaryCurlPalette — GLB bind locals
+-    // plus OpenVR summary curls. No ozz.
+-    bool PathContainsI(const std::string& path, const char* needle)
+-    {
+-        if (!needle || needle[0] == '\0')
+-            return false;
+-        const size_t nlen = std::strlen(needle);
+-        if (nlen == 0 || nlen > path.size())
+-            return false;
+-        for (size_t i = 0; i + nlen <= path.size(); ++i)
+-        {
+-            size_t j = 0;
+-            for (; j < nlen; ++j)
+-            {
+-                char a = path[i + j];
+-                char b = needle[j];
+-                if (a >= 'A' && a <= 'Z')
+-                    a = static_cast<char>(a - 'A' + 'a');
+-                if (b >= 'A' && b <= 'Z')
+-                    b = static_cast<char>(b - 'A' + 'a');
+-                if (a != b)
+-                    break;
+-            }
+-            if (j == nlen)
+-                return true;
+-        }
+-        return false;
+-    }
+-
+-    // HEV and bare-hand rips share ValveBiped hinges (index–pinky opposite
+-    // SteamVR glove +Z). Do not negate SteamVR vr_glove fallback assets.
+-    bool AssetUsesValveBipedCurl(const VrHandMeshAsset& asset)
+-    {
+-        return PathContainsI(asset.sourcePath, "hev_glove")
+-            || PathContainsI(asset.sourcePath, "bare_hand");
+-    }
+-
+-    // Everything about a hand asset that does not depend on the live finger
+-    // curls: joint lookups, bind-local matrices, a parents-first evaluation
+-    // order and the curl sign. Built once per asset. The old per-call version
+-    // rebuilt 15 joint-name strings, ran ~450 std::string compares, allocated
+-    // four vectors and resolved the hierarchy in O(joints^2) passes — per
+-    // hand, per eye, per frame.
+-    struct HandRig
+-    {
+-        bool built = false;
+-        bool valid = false;
+-        bool valveBiped = false;
+-        bool rightHand = false;
+-        int fingerJoint[vr::VRFinger_Count][3]{};
+-        std::vector<VrHandMatrix4> bindLocal;
+-        std::vector<int> order;
+-        std::vector<VrHandMatrix4> scratchLocal;
+-        std::vector<VrHandMatrix4> scratchModel;
+-        // Inputs of the last palette so an identical request (the second eye
+-        // of the same frame, or idle hands) is a no-op.
+-        bool paletteValid = false;
+-        float lastCurl[vr::VRFinger_Count]{};
+-        float lastGripCurlMin = -1.f;
+-        float lastGmanThumb[3]{};
+-        float lastStraight = 0.f;
+-        float lastStraightIndex = 0.f;
+-        float lastIndexRot[3][3]{};
+-        float lastFlat[3]{};   // flat hand (big push buttons): straighten, bend, spread
+-        float lastGmanRot[3][3]{};
+-        float lastGmanStraight = 0.f;
+-        float lastThumbSwing = 0.f;
+-    };
+-
+-    void BuildHandRig(const VrHandMeshAsset& asset, HandRig& rig)
+-    {
+-        rig.built = true;
+-        rig.valid = false;
+-        rig.paletteValid = false;
+-        const bool rightHand = FindNameIndex(asset.jointNames, "wrist_r") >= 0;
+-        const bool leftHand = FindNameIndex(asset.jointNames, "wrist_l") >= 0;
+-        if (!rightHand && !leftHand)
+-            return;
+-
+-        rig.rightHand = rightHand;
+-        const char suffix = rightHand ? 'r' : 'l';
+-        static const char* kFingerNames[vr::VRFinger_Count] =
+-        {
+-            "thumb",
+-            "index",
+-            "middle",
+-            "ring",
+-            "pinky"
+-        };
+-        for (int finger = 0; finger < vr::VRFinger_Count; ++finger)
+-        {
+-            for (int segment = 0; segment < 3; ++segment)
+-            {
+-                const std::string jointName = std::string("finger_") +
+-                    kFingerNames[finger] + "_" + static_cast<char>('0' + segment) + "_" + suffix;
+-                const int joint = FindNameIndex(asset.jointNames, jointName);
+-                if (joint < 0)
+-                    return;
+-                rig.fingerJoint[finger][segment] = joint;
+-            }
+-        }
+-
+-        const size_t n = asset.jointNames.size();
+-        if (asset.jointParents.size() < n || asset.inverseBindMatrices.size() < n
+-            || asset.bindMatrices.size() < n)
+-            return;
+-        rig.bindLocal.resize(n);
+-        for (size_t joint = 0; joint < n; ++joint)
+-            rig.bindLocal[joint] = BuildBindLocalMatrix(asset, static_cast<int>(joint));
+-
+-        // Parents-first order, same fixpoint the old loop computed each call.
+-        rig.order.clear();
+-        rig.order.reserve(n);
+-        std::vector<bool> resolved(n, false);
+-        size_t unresolved = n;
+-        for (size_t pass = 0; pass < n && unresolved > 0; ++pass)
+-        {
+-            bool progressed = false;
+-            for (size_t joint = 0; joint < n; ++joint)
+-            {
+-                if (resolved[joint])
+-                    continue;
+-                const int parent = asset.jointParents[joint];
+-                if (parent >= 0 && (parent >= static_cast<int>(n) || !resolved[static_cast<size_t>(parent)]))
+-                    continue;
+-                rig.order.push_back(static_cast<int>(joint));
+-                resolved[joint] = true;
+-                --unresolved;
+-                progressed = true;
+-            }
+-            if (!progressed)
+-                return;
+-        }
+-        // HEV/bare ValveBiped index–pinky hinges are opposite SteamVR glove +Z.
+-        // Thumb already curls inward on the ripped mesh. Do not negate
+-        // SteamVR vr_glove fallback assets.
+-        rig.valveBiped = AssetUsesValveBipedCurl(asset);
+-        rig.scratchLocal.resize(n);
+-        rig.scratchModel.resize(n);
+-        rig.valid = true;
+-    }
+-
+-    // L4D2VR VrHandSkeletonRuntime::BuildSummaryCurlPalette — GLB bind locals
+-    // plus OpenVR summary curls. No ozz.
+-    bool BuildSummaryCurlPalette(
+-        const VrHandMeshAsset& asset,
+-        HandRig& rig,
+-        const vr::VRSkeletalSummaryData_t& summary,
+-        std::vector<VrHandMatrixRows3x4>& outPalette,
+-        float gripCurlMin,
+-        float gmanThumb = 0.f,
+-        float straightMiddle = 0.f,
+-        float thumbSwingDeg = 0.f,
+-        float straightIndex = 0.f,
+-        float straightFlat = 0.f)
+-    {
+-        if (!rig.built)
+-            BuildHandRig(asset, rig);
+-        if (!rig.valid)
+-            return false;
+-
+-        float curls[vr::VRFinger_Count];
+-        for (int finger = 0; finger < vr::VRFinger_Count; ++finger)
+-        {
+-            float curl = std::clamp(summary.flFingerCurl[finger], -0.5f, 1.0f);
+-            if (gripCurlMin > 0.f)
+-            {
+-                // Thumb (finger 0): keep nearly open so it does not clip into
+-                // the pistol grip. Other fingers use the grip floor.
+-                const float minCurl = (finger == 0) ? 0.05f : gripCurlMin;
+-                if (curl < minCurl)
+-                    curl = minCurl;
+-            }
+-            curls[finger] = curl;
+-        }
+-        // Gesture thumb: lies across the folded fingers instead of curling
+-        // through them, which takes a swing at its root as well as a curl.
+-        // Only the ripped gloves have these hinges; others just curl.
+-        const float thumbWeight = rig.valveBiped ? gmanThumb : 0.f;
+-        if (!rig.valveBiped && gmanThumb > curls[0])
+-            curls[0] = gmanThumb;
+-        const float gmanThumbState[3] = {
+-            thumbWeight,
+-            thumbWeight * bmvr::g_VrGmanThumbCurl,
+-            thumbWeight * bmvr::g_VrGmanThumbSwingDeg * (3.14159265f / 180.f),
+-        };
+-        const size_t n = asset.jointNames.size();
+-        if (rig.paletteValid && outPalette.size() == n && rig.lastGripCurlMin == gripCurlMin
+-            && std::memcmp(curls, rig.lastCurl, sizeof(curls)) == 0
+-            && std::memcmp(gmanThumbState, rig.lastGmanThumb, sizeof(gmanThumbState)) == 0
+-            && rig.lastStraight == straightMiddle && rig.lastGmanStraight == bmvr::g_VrGmanFingerStraight
+-            && rig.lastStraightIndex == straightIndex
+-            && std::memcmp(rig.lastIndexRot, bmvr::g_ButtonFingerRot, sizeof(rig.lastIndexRot)) == 0
+-            && rig.lastFlat[0] == straightFlat && rig.lastFlat[1] == bmvr::g_ButtonFlatBendDeg
+-            && rig.lastFlat[2] == bmvr::g_ButtonFlatSpreadDeg
+-            && std::memcmp(rig.lastGmanRot, bmvr::g_VrGmanFingerRot, sizeof(rig.lastGmanRot)) == 0
+-            && rig.lastThumbSwing == thumbSwingDeg)
+-            return true;
+-
+-        static const float kMaxCurlRadians[vr::VRFinger_Count][3] =
+-        {
+-            { 0.75f, 0.90f, 0.65f },
+-            { 1.15f, 1.25f, 0.90f },
+-            { 1.15f, 1.25f, 0.90f },
+-            { 1.15f, 1.25f, 0.90f },
+-            { 1.15f, 1.25f, 0.90f },
+-        };
+-        // Thumb joint angles of the gesture at g_VrGmanThumbCurl 1.
+-        static const float kGmanThumbRadians[3] = { 0.30f, 0.60f, 0.40f };
+-
+-        std::vector<VrHandMatrix4>& localMatrices = rig.scratchLocal;
+-        std::vector<VrHandMatrix4>& modelMatrices = rig.scratchModel;
+-        localMatrices.assign(rig.bindLocal.begin(), rig.bindLocal.end());
+-        for (int finger = 0; finger < vr::VRFinger_Count; ++finger)
+-        {
+-            const float sign = (rig.valveBiped && finger > 0) ? -1.f : 1.f;
+-            for (int segment = 0; segment < 3; ++segment)
+-            {
+-                const size_t joint = static_cast<size_t>(rig.fingerJoint[finger][segment]);
+-                float radians = sign * curls[finger] * kMaxCurlRadians[finger][segment];
+-                // Thumb in/out (levers, carried flare; user 2026-12-07: round a
+-                // thick handle the thumb swings in toward the palm, not down):
+-                // the gesture's root swing hinge, + = in, mirrored per hand.
+-                if (finger == 0 && segment == 0 && thumbSwingDeg != 0.f)
+-                    localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint],
+-                        MakeLocalYRotation((rig.rightHand ? -1.f : 1.f) * thumbSwingDeg * (3.14159265f / 180.f)));
+-                if (finger == 0 && thumbWeight > 0.f)
+-                {
+-                    radians = (1.f - thumbWeight) * radians + gmanThumbState[1] * kGmanThumbRadians[segment];
+-                    if (segment == 0)
+-                    {
+-                        // The rigs are mirrored, so the swing changes sign per hand.
+-                        const float swing = (rig.rightHand ? -1.f : 1.f) * gmanThumbState[2];
+-                        localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint], MakeLocalYRotation(swing));
+-                    }
+-                }
+-                localMatrices[joint] = VrHandMath::Multiply(
+-                    localMatrices[joint],
+-                    MakeLocalZRotation(radians));
+-            }
+-        }
+-
+-        // Straight middle finger (G-Man gesture on the Black Mesa gloves):
+-        // each segment turned so it continues the one before it (the first
+-        // along the wrist -> knuckle line). Bending back about the curl axis
+-        // made it zig-zag sideways on these rigs, whose joint axes are not
+-        // square to the finger (user 2026-11-19: "crooked").
+-        // Same for the pointing index finger (push buttons, straightIndex);
+-        // both take per-joint bend / side / twist rows on top (rot: VrGmanFinger*,
+-        // ButtonFinger*), and
+-        // for all four fingers of the flat hand (big push buttons, straightFlat).
+-        auto straighten = [&](int finger, float amount, const float (*rot3)[3], float blend = -1.f)
+-        {
+-            const bool curlAfter = rot3 != nullptr;
+-            auto trans = [&](size_t j, float out[3]) {
+-                for (int r = 0; r < 3; ++r)
+-                    out[r] = VrHandMath::Get(rig.bindLocal[j], r, 3);
+-            };
+-            auto norm = [](float v[3]) {
+-                const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+-                if (l < 1e-6f)
+-                    return false;
+-                v[0] /= l; v[1] /= l; v[2] /= l;
+-                return true;
+-            };
+-            const int* fj = rig.fingerJoint[finger];
+-            const float sign = rig.valveBiped ? -1.f : 1.f;
+-            for (int segment = 0; segment < 3; ++segment)
+-            {
+-                const size_t joint = static_cast<size_t>(fj[segment]);
+-                // Bone direction in the joint's own frame: towards the next
+-                // joint; the tip has none, so it reuses the previous
+-                // segment's (same joint-frame convention along the finger).
+-                float bone[3];
+-                trans(static_cast<size_t>(fj[segment < 2 ? segment + 1 : 2]), bone);
+-                // Where it should point, in the parent frame: along this
+-                // joint's offset from the parent (the parent's bone).
+-                float want[3];
+-                trans(joint, want);
+-                if (!norm(bone) || !norm(want))
+-                    continue;
+-                // Into the joint frame (rotation part of the bind local, transposed).
+-                float a[3];
+-                for (int r = 0; r < 3; ++r)
+-                    a[r] = VrHandMath::Get(rig.bindLocal[joint], 0, r) * want[0]
+-                        + VrHandMath::Get(rig.bindLocal[joint], 1, r) * want[1]
+-                        + VrHandMath::Get(rig.bindLocal[joint], 2, r) * want[2];
+-                localMatrices[joint] = VrHandMath::Multiply(rig.bindLocal[joint], MakeTurnTowards(bone, a, amount));
+-                // Finger tuning (ButtonFinger* / VrGmanFinger* rows), scaled with the
+-                // straightening's blend: bend / side / twist in the finger's own
+-                // frame (the bone, the joint's curl axis squared to it, their
+-                // cross). The joint axes themselves are not square to the
+-                // finger on these rigs: a plain curl about them bent it sideways.
+-                if (curlAfter)
+-                {
+-                    float bend[3] = { 0.f, 0.f, 1.f };
+-                    const float d = bend[0] * bone[0] + bend[1] * bone[1] + bend[2] * bone[2];
+-                    for (int k = 0; k < 3; ++k)
+-                        bend[k] -= bone[k] * d;
+-                    if (norm(bend))
+-                    {
+-                        const float side[3] = { bone[1] * bend[2] - bone[2] * bend[1], bone[2] * bend[0] - bone[0] * bend[2], bone[0] * bend[1] - bone[1] * bend[0] };
+-                        const float mirror = rig.rightHand ? -1.f : 1.f;
+-                        const float w = (blend >= 0.f ? std::min(1.f, blend) : std::min(1.f, amount)) * (3.14159265f / 180.f);
+-                        const float* rot = rot3[segment];
+-                        if (rot[0] != 0.f)
+-                            localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint], MakeAxisRotation(bend, sign * rot[0] * w));
+-                        if (rot[1] != 0.f)
+-                            localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint], MakeAxisRotation(side, mirror * rot[1] * w));
+-                        if (rot[2] != 0.f)
+-                            localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint], MakeAxisRotation(bone, mirror * rot[2] * w));
+-                    }
+-                }
+-            }
+-        };
+-        if (straightMiddle > 0.f)
+-            // straightMiddle = the gesture's blend (grip fold); the joint rows
+-            // follow it, not the straighten amount, so they work at any straighten.
+-            straighten(2, straightMiddle * bmvr::g_VrGmanFingerStraight, bmvr::g_VrGmanFingerRot, straightMiddle);
+-        if (straightIndex > 0.f)
+-            straighten(1, straightIndex, bmvr::g_ButtonFingerRot);
+-        if (straightFlat > 0.f)
+-        {
+-            // Flat hand: every finger along its knuckle line, then one bend
+-            // on all joints and a fan (index toward the thumb, ring and
+-            // pinky away; middle stays). Blended in with straightFlat.
+-            const float w = std::min(1.f, straightFlat / std::max(0.01f, bmvr::g_ButtonFlatStraight));
+-            const float bend = bmvr::g_ButtonFlatBendDeg * w;
+-            const float spread = bmvr::g_ButtonFlatSpreadDeg * w;
+-            static const float kFan[5] = { 0.f, 1.f, 0.f, -1.f, -2.f };
+-            for (int f = 1; f < 5; ++f)
+-            {
+-                // The rows are scaled by min(1, amount) inside; undo that so
+-                // the blend comes from w alone.
+-                const float k = 1.f / std::max(0.01f, std::min(1.f, straightFlat));
+-                const float rot[3][3] = { { bend * k, spread * kFan[f] * k, 0.f }, { bend * k, 0.f, 0.f }, { bend * k, 0.f, 0.f } };
+-                straighten(f, straightFlat, rot);
+-            }
+-        }
+-
+-        for (const int j : rig.order)
+-        {
+-            const size_t joint = static_cast<size_t>(j);
+-            const int parent = asset.jointParents[joint];
+-            modelMatrices[joint] = (parent >= 0)
+-                ? VrHandMath::Multiply(modelMatrices[static_cast<size_t>(parent)], localMatrices[joint])
+-                : localMatrices[joint];
+-        }
+-
+-        outPalette.resize(n);
+-        for (size_t joint = 0; joint < n; ++joint)
+-        {
+-            outPalette[joint] = VrHandMath::ToRows3x4(VrHandMath::Multiply(
+-                modelMatrices[joint],
+-                asset.inverseBindMatrices[joint]));
+-        }
+-        std::memcpy(rig.lastCurl, curls, sizeof(curls));
+-        std::memcpy(rig.lastGmanThumb, gmanThumbState, sizeof(gmanThumbState));
+-        rig.lastStraight = straightMiddle;
+-        rig.lastGmanStraight = bmvr::g_VrGmanFingerStraight;
+-        rig.lastStraightIndex = straightIndex;
+-        std::memcpy(rig.lastIndexRot, bmvr::g_ButtonFingerRot, sizeof(rig.lastIndexRot));
+-        rig.lastFlat[0] = straightFlat;
+-        rig.lastFlat[1] = bmvr::g_ButtonFlatBendDeg;
+-        rig.lastFlat[2] = bmvr::g_ButtonFlatSpreadDeg;
+-        std::memcpy(rig.lastGmanRot, bmvr::g_VrGmanFingerRot, sizeof(rig.lastGmanRot));
+-        rig.lastThumbSwing = thumbSwingDeg;
+-        rig.lastGripCurlMin = gripCurlMin;
+-        rig.paletteValid = true;
+-        return true;
+-    }
++#include "vr_finger_palette.inc"
+ 
+     // VrStockHandPose: left glove fingers in the gun's own stock left-hand
+     // pose (idle), wrist kept on the controller. rel = each finger joint
+diff --git a/src/vr_reload_ghost.cpp b/src/vr_reload_ghost.cpp
+index e4056e1..2ee409a 100644
+--- a/src/vr_reload_ghost.cpp
++++ b/src/vr_reload_ghost.cpp
+@@ -21,44 +21,7 @@ std::atomic<bool> ReloadGhost::g_ArmedReload{ false };
+ std::atomic<bool> ReloadGhost::g_PumpQuiet{ false };
+ std::atomic<unsigned> ReloadGhost::g_FadeOutMs{ 0 };
+ 
+-const ReloadGhost::PartDef& ReloadGhost::Def(int part)
+-{
+-    // Bone names as in vr.cpp MagReload::Def / hooks.cpp ApplyGrenadePinBones.
+-    static const PartDef kDefs[kCount] = {
+-        { "glock_mag", "models/weapons/v_glock.mdl", { "bone_clip", nullptr, nullptr }, true },
+-        { "glock_slide", "models/weapons/v_glock.mdl", { "Bone01", nullptr, nullptr }, false },
+-        { "mp5_mag", "models/weapons/v_mp5.mdl", { "Clip_New", nullptr, nullptr }, true },
+-        { "mp5_bolt", "models/weapons/v_mp5.mdl", { "Bolt_New", nullptr, nullptr }, false },
+-        { "shotgun_shell", "models/weapons/v_shotgun.mdl", { "bone_shell", nullptr, nullptr }, false },
+-        { "shotgun_pump", "models/weapons/v_shotgun.mdl", { "bone_pump", nullptr, nullptr }, false },
+-        { "crossbow_mag", "models/weapons/v_crossbow.mdl", { "clip_export_bone", nullptr, nullptr }, true },
+-        { "grenade_pin", "models/weapons/v_grenade.mdl", { "Grenade_Pin2", "Grenade_Pin1", "Grenad_Pin1" }, false },
+-        { "357_loader", "models/weapons/v_357.mdl", { "speed_loader", nullptr, nullptr }, false },
+-        { "crossbow_handle", "models/weapons/v_crossbow.mdl", { "handle", nullptr, nullptr }, false },
+-        { "glock_round", "models/weapons/v_mp5.mdl", { "Shell_New", nullptr, nullptr }, false },
+-    };
+-    // Black Mesa: Blue Shift's own viewmodels (bshift_models_dir.vpk), same
+-    // bone names (each magazine carries its top round as a child) except the
+-    // single-shot crossbow, whose "magazine" is its one bolt.
+-    static const PartDef kBlueShift[kCount] = {
+-        { "glock_mag", "models/weapons/v_glock.mdl", { "bone_clip", nullptr, nullptr }, true },
+-        { "glock_slide", "models/weapons/v_glock.mdl", { "Bone01", nullptr, nullptr }, false },
+-        { "mp5_mag", "models/weapons/v_mp5.mdl", { "Clip_New", nullptr, nullptr }, true },
+-        { "mp5_bolt", "models/weapons/v_mp5.mdl", { "Bolt_New", nullptr, nullptr }, false },
+-        { "shotgun_shell", "models/weapons/v_shotgun.mdl", { "bone_shell", nullptr, nullptr }, false },
+-        { "shotgun_pump", "models/weapons/v_shotgun.mdl", { "bone_pump", nullptr, nullptr }, false },
+-        { "crossbow_bolt", "models/weapons/v_crossbow.mdl", { "Bolt01_bone", nullptr, nullptr }, false },
+-        { "grenade_pin", "models/weapons/v_grenade.mdl", { "Grenade_Pin2", "Grenade_Pin1", "Grenad_Pin1" }, false },
+-        { "357_loader", "models/weapons/v_357.mdl", { "speed_loader", nullptr, nullptr }, false },
+-        // The crossbow's handle: the slider its knob is part of.
+-        { "crossbow_handle", "models/weapons/v_crossbow.mdl", { "slider_export_bone", nullptr, nullptr }, false },
+-        { "none", nullptr, { nullptr, nullptr, nullptr }, false },
+-    };
+-    static const PartDef kNoneDef{ "none", nullptr, { nullptr, nullptr, nullptr }, false };
+-    if (part < 0 || part >= kCount)
+-        return kNoneDef;
+-    return bmvr::IsBlueShift() ? kBlueShift[part] : kDefs[part];
+-}
++#include "vr_reload_parts.inc"
+ 
+ namespace
+ {
+diff --git a/src/vr_weapon_menu.cpp b/src/vr_weapon_menu.cpp
+index 61b7f9c..ca1e371 100644
+--- a/src/vr_weapon_menu.cpp
++++ b/src/vr_weapon_menu.cpp
+@@ -29,23 +29,7 @@ namespace
+     // HL2VR OpenWeaponSelection: PrimaryHandOrigin() + yaw-forward * 4, then a
+     // 20 HU VGUI screen (hlvr_weapon_select_size). We draw the same plane in
+     // D3D instead of a vgui_screen entity.
+-    constexpr float kMenuHandForwardHu = 4.f;
+-    constexpr float kSelectSizeHu = 20.f;
+-    constexpr int kPanelPx = 1024;
+-    constexpr int kRadiusPx = 100;
+-    constexpr int kGapPx = 0;
+-    constexpr int kCursorPx = 10;
+-    // Source shareddefs.h MAX_WEAPON_SLOTS. Black Mesa HUD buckets are 0-4.
+-    constexpr int kMaxWeaponSlots = 6;
+-    constexpr int kMaxWeaponPositions = 20;
+-    constexpr float kPi = 3.14159265f;
+-    constexpr float kRadiusHu = kSelectSizeHu * (static_cast<float>(kRadiusPx) / kPanelPx);
+-    constexpr float kGapHu = kSelectSizeHu * (static_cast<float>(kGapPx) / kPanelPx);
+-    constexpr float kCursorRadiusHu = kSelectSizeHu * (static_cast<float>(kCursorPx) / kPanelPx);
+-    constexpr float kSqrt3 = 1.73205080757f;
+-    // Same-column centers 2R apart. The flat-top hex in the 2R quad is only
+-    // ~1.64R tall, which leaves a gutter like the sketch (close, not touching).
+-    constexpr float kHexSize = (2.f * kRadiusHu) / kSqrt3;
++#include "vr_weapon_layout.inc"
+ 
+     void YawAroundZ(Vector& v, float yawDeg)
+     {
+@@ -84,26 +68,6 @@ namespace
+         return parity;
+     }
+ 
+-    enum WeaponKind
+-    {
+-        KindUnknown = 0,
+-        KindCrowbar,
+-        KindGlock,
+-        KindRevolver,
+-        KindMp5,
+-        KindShotgun,
+-        KindCrossbow,
+-        KindRpg,
+-        KindGauss,
+-        KindGluon,
+-        KindHivehand,
+-        KindGrenade,
+-        KindSatchel,
+-        KindTripmine,
+-        KindSnark,
+-        KindHeadcrab,
+-        KindCount
+-    };
+ 
+     struct MenuVert
+     {
+@@ -118,173 +82,6 @@ namespace
+         float u, v;
+     };
+ 
+-    void LowerCopy(char* dst, size_t dstSize, const char* src)
+-    {
+-        if (!dst || dstSize == 0)
+-            return;
+-        size_t n = 0;
+-        if (src)
+-        {
+-            for (; n + 1 < dstSize && src[n]; ++n)
+-                dst[n] = static_cast<char>(tolower(static_cast<unsigned char>(src[n])));
+-        }
+-        dst[n] = 0;
+-    }
+-
+-    bool NameHas(const char* lower, const char* token)
+-    {
+-        return lower && token && std::strstr(lower, token) != nullptr;
+-    }
+-
+-    WeaponKind KindFromNames(const char* model, const char* net)
+-    {
+-        char m[128]{};
+-        char n[80]{};
+-        LowerCopy(m, sizeof(m), model);
+-        LowerCopy(n, sizeof(n), net);
+-        auto has = [&](const char* t) { return NameHas(m, t) || NameHas(n, t); };
+-        if (has("crowbar") || has("wrench"))
+-            return KindCrowbar;
+-        if (has("glock") || has("pistol") || has("9mm") || has("beretta"))
+-            return KindGlock;
+-        if (has("357") || has("python") || has("revolver"))
+-            return KindRevolver;
+-        if (has("mp5") || has("smg") || has("mp5k"))
+-            return KindMp5;
+-        if (has("shotgun") || has("spas") || has("pump"))
+-            return KindShotgun;
+-        if (has("crossbow"))
+-            return KindCrossbow;
+-        if (has("rpg") || has("rocket"))
+-            return KindRpg;
+-        if (has("gauss") || has("tau"))
+-            return KindGauss;
+-        if (has("egon") || has("gluon"))
+-            return KindGluon;
+-        if (has("hgun") || has("hive") || has("hornet"))
+-            return KindHivehand;
+-        if (has("grenade") || has("frag"))
+-            return KindGrenade;
+-        if (has("satchel"))
+-            return KindSatchel;
+-        if (has("tripmine") || has("trip"))
+-            return KindTripmine;
+-        if (has("squeak") || has("snark"))
+-            return KindSnark;
+-        if (has("headcrab"))
+-            return KindHeadcrab;
+-        return KindUnknown;
+-    }
+-
+-    const char* LabelForKind(WeaponKind kind)
+-    {
+-        switch (kind)
+-        {
+-        case KindCrowbar: return "CROWBAR";
+-        case KindGlock: return "GLOCK";
+-        case KindRevolver: return "357";
+-        case KindMp5: return "MP5";
+-        case KindShotgun: return "SHOTGUN";
+-        case KindCrossbow: return "XBOW";
+-        case KindRpg: return "RPG";
+-        case KindGauss: return "TAU";
+-        case KindGluon: return "GLUON";
+-        case KindHivehand: return "HIVE";
+-        case KindGrenade: return "FRAG";
+-        case KindSatchel: return "SATCHEL";
+-        case KindTripmine: return "TRIP";
+-        case KindSnark: return "SNARK";
+-        case KindHeadcrab: return "CRAB";
+-        default: return "WEAPON";
+-        }
+-    }
+-
+-    const char* DrawSoundForKind(WeaponKind kind)
+-    {
+-        // scripts/game_sounds from bms_misc_000.vpk. Missing names fall back
+-        // to 2D common/wpn_select.wav in FlushPendingWeaponSounds.
+-        switch (kind)
+-        {
+-        case KindGlock: return "weapon_glock.Draw";
+-        case KindRevolver: return "weapon_357.draw";
+-        case KindMp5: return "weapon_mp5.Draw";
+-        case KindShotgun: return "weapon_shotgun.draw";
+-        case KindCrossbow: return "weapon_crossbow.Draw";
+-        case KindRpg: return "weapon_rpg.Draw";
+-        case KindGauss: return "weapon_tau.Draw";
+-        case KindGrenade: return "weapon_frag.Draw";
+-        case KindSnark: return "weapon_snark.draw";
+-        default: return nullptr;
+-        }
+-    }
+-
+-    const char* HudVtfNameForKind(WeaponKind kind)
+-    {
+-        switch (kind)
+-        {
+-        case KindCrowbar: return "weapon_crowbar.vtf";
+-        case KindGlock: return "weapon_glock.vtf";
+-        case KindRevolver: return "weapon_357.vtf";
+-        case KindMp5: return "weapon_mp5.vtf";
+-        case KindShotgun: return "weapon_shotgun.vtf";
+-        case KindCrossbow: return "weapon_crossbow.vtf";
+-        case KindRpg: return "weapon_rpg.vtf";
+-        case KindGauss: return "weapon_tau.vtf";
+-        case KindGluon: return "weapon_gluon.vtf";
+-        case KindHivehand: return "weapon_hivehand.vtf";
+-        case KindGrenade: return "weapon_frag.vtf";
+-        case KindSatchel: return "weapon_satchel.vtf";
+-        case KindTripmine: return "weapon_tripmine.vtf";
+-        case KindSnark: return "weapon_snark.vtf";
+-        default: return nullptr;
+-        }
+-    }
+-
+-    bool KindIsThrowable(WeaponKind kind)
+-    {
+-        return kind == KindGrenade || kind == KindSatchel
+-            || kind == KindTripmine || kind == KindSnark;
+-    }
+-
+-    bool OffsetForKind(WeaponKind kind, int& col, int& row)
+-    {
+-        switch (kind)
+-        {
+-        case KindCrowbar:  col =  0; row = -1; return true;
+-        case KindShotgun:  col =  0; row =  1; return true;
+-        case KindGlock:    col =  1; row =  0; return true;
+-        case KindRevolver: col = -1; row =  0; return true;
+-        case KindMp5:      col = -1; row =  1; return true;
+-        case KindGrenade:  col =  1; row =  1; return true;
+-        case KindCrossbow: col =  1; row = -1; return true;
+-        case KindHivehand: col = -1; row = -1; return true;
+-        case KindSatchel:  col =  2; row =  1; return true;
+-        case KindTripmine: col =  2; row =  0; return true;
+-        case KindSnark:    col =  2; row = -1; return true;
+-        case KindRpg:      col = -2; row =  1; return true;
+-        case KindGauss:    col = -2; row =  0; return true;
+-        case KindGluon:    col = -2; row = -1; return true;
+-        default: return false;
+-        }
+-    }
+-
+-    // even-q 5x3 brick (15 cells). Inner columns have 3 hexes, same as the
+-    // sketch — not 2. Holster is (0,0); the other 14 take weapons.
+-    constexpr int kWeaponHex[][2] = {
+-        {  0, -1 }, {  0,  1 },
+-        { -1, -1 }, { -1,  0 }, { -1,  1 },
+-        {  1, -1 }, {  1,  0 }, {  1,  1 },
+-        { -2, -1 }, { -2,  0 }, { -2,  1 },
+-        {  2, -1 }, {  2,  0 }, {  2,  1 },
+-    };
+-
+-    void OffsetToPlane(int col, int row, float& x, float& y)
+-    {
+-        x = kHexSize * 1.5f * static_cast<float>(col);
+-        const float shove = (col & 1) ? -0.5f : 0.f;
+-        y = kHexSize * kSqrt3 * (static_cast<float>(row) + shove);
+-    }
+-
+     Vector CirclePlanePoint(const Vector& center, const Vector& planeRight, const Vector& planeUp,
+         float radiusHu, float angleDeg)
+     {
+diff --git a/src/vr_base_weapon_pose.inc b/src/vr_base_weapon_pose.inc
+new file mode 100644
+index 0000000..fcb1bdc
+--- /dev/null
++++ b/src/vr_base_weapon_pose.inc
+@@ -0,0 +1,48 @@
++    // Plan Â§7: L4D2 empirical position tables (HMD-tuned starting point).
++    // DME bake rest is logged via NoteViewmodelWeaponBake for pivot diagnosis
++    // only â not 1:1 with L4D2 offsets (implementation-plan Â§7 evidence).
++    // 2026-11-03: glock/357/MP5/shotgun/crossbow angles re-tuned in the HMD
++    // so the sights line up with the aim dot (laser beam on, right eye).
++    // 2026-11-08: tau ax -1.5 -> -5.5 (tuned in the HMD).
++    // 2026-08-28 HMD-saved numpad extras baked into this table. Live
++    // extras in VR/viewmodel_offsets.txt still add on top.
++    if (has("crowbar") || has("wrench"))
++    {
++        // ox 12.5 is half an inch back from the 12 / Touch 17.5 pose.
++        // oy 8 is half an inch left of 7.5; 9 was too far left.
++        // Positive ox pulls back. Positive oy subtracts along controller right.
++        // oz -12 -> -8.5 (2026-11-18): with the crowbar's own right hand the
++        // fist sat ~8 cm above the controller, the gun fists ~2 cm below
++        // (log "fist vs controller", same pose: glock fwd -9.9 up -0.3, MP5
++        // -10.5/-2.2, crowbar was -6.1/+5.9, now -9.9/-2.2).
++        out.ox = 12.5f; out.oy = 8.f; out.oz = -8.5f; out.ax = -24.5f; out.ay = -6.5f; out.az = -6.f; out.numpadKey = "crowbar"; out.crowbar = true;
++    }
++    else if (has("glock") || has("pistol") || has("9mm") || has("beretta"))
++    { out.ox = 16.5f; out.oy = 4.f; out.oz = -7.f; out.ax = 0.f; out.numpadKey = "glock"; out.glock = true; }
++    else if (has("357") || has("python") || has("revolver"))
++    { out.ox = 10.f; out.oy = 3.5f; out.oz = -5.5f; out.ax = 0.5f; out.numpadKey = "357"; out.revolver = true; }
++    else if (has("mp5") || has("smg") || has("mp5k"))
++    { out.ox = 9.f; out.oy = 4.5f; out.oz = -9.f; out.ax = 2.f; out.ay = -1.25f; out.numpadKey = "mp5"; }  // yaw -1.5 -> -1.25 (user headset tune 2026-12-11)
++    else if (has("shotgun") || has("spas") || has("pump"))
++    { out.ox = 9.f; out.oy = 8.f; out.oz = -9.5f; out.ax = -1.5f; out.ay = -4.5f; out.numpadKey = "shotgun"; }
++    else if (has("crossbow"))
++    { out.ox = 12.5f; out.oy = 11.35f; out.oz = -13.f; out.ax = 1.5f; out.ay = -3.5f; out.az = -3.f; out.numpadKey = "crossbow"; out.crossbow = true; }
++    else if (has("rpg") || has("rocket"))
++    { out.ox = 12.f; out.oy = 10.5f; out.oz = -6.5f; out.ax = -1.f; out.numpadKey = "rpg"; }
++    else if (has("gauss") || has("tau"))
++    { out.ox = 15.f; out.oy = 11.5f; out.oz = -16.5f; out.ax = -5.5f; out.ay = -8.f; out.numpadKey = "gauss"; }
++    else if (has("egon") || has("gluon"))
++    { out.ox = 19.f; out.oy = 8.f; out.oz = -2.f; out.ax = -1.5f; out.ay = -2.f; out.numpadKey = "gluon"; }
++    else if (has("hgun") || has("hive") || has("hornet"))
++    { out.ox = 19.5f; out.oy = 11.34f; out.oz = -17.69f; out.ax = -1.5f; out.ay = -2.f; out.numpadKey = "hgun"; }
++    else if (has("grenade") || has("frag"))
++        // Turned by AlignWristToReference (hooks.cpp) when its own hand shows.
++    { out.ox = 15.f; out.oy = 6.5f; out.oz = -8.f; out.numpadKey = "grenade"; }
++    else if (has("satchel"))
++    { out.ox = 19.f; out.oy = -10.f; out.oz = -12.f; out.numpadKey = "satchel"; }
++    else if (has("tripmine") || has("trip"))
++    { out.ox = 12.5f; out.oy = 4.5f; out.oz = -9.5f; out.numpadKey = "tripmine"; }
++    else if (has("squeak") || has("snark"))
++    { out.ox = 15.f; out.oy = 7.5f; out.oz = -6.5f; out.numpadKey = "snark"; }
++    else
++        out.numpadKey = "default";
+diff --git a/src/vr_finger_palette.inc b/src/vr_finger_palette.inc
+new file mode 100644
+index 0000000..56d1e9b
+--- /dev/null
++++ b/src/vr_finger_palette.inc
+@@ -0,0 +1,451 @@
++    int FindNameIndex(const std::vector<std::string>& names, const std::string& name)
++    {
++        for (size_t i = 0; i < names.size(); ++i)
++        {
++            if (names[i] == name)
++                return static_cast<int>(i);
++        }
++        return -1;
++    }
++
++    VrHandMatrix4 BuildBindLocalMatrix(const VrHandMeshAsset& asset, int joint)
++    {
++        const int parent = asset.jointParents[static_cast<size_t>(joint)];
++        if (parent >= 0 && parent < static_cast<int>(asset.inverseBindMatrices.size()))
++        {
++            return VrHandMath::Multiply(
++                asset.inverseBindMatrices[static_cast<size_t>(parent)],
++                asset.bindMatrices[static_cast<size_t>(joint)]);
++        }
++        return asset.bindMatrices[static_cast<size_t>(joint)];
++    }
++
++    VrHandMatrix4 MakeLocalYRotation(float radians)
++    {
++        VrHandMatrix4 out = VrHandMath::Identity();
++        const float c = std::cos(radians);
++        const float s = std::sin(radians);
++        VrHandMath::Set(out, 0, 0, c);
++        VrHandMath::Set(out, 0, 2, s);
++        VrHandMath::Set(out, 2, 0, -s);
++        VrHandMath::Set(out, 2, 2, c);
++        return out;
++    }
++
++    // Rotation (column vectors) turning unit vector a towards unit vector b
++    // by `weight` of the angle between them.
++    VrHandMatrix4 MakeTurnTowards(const float a[3], const float b[3], float weight)
++    {
++        VrHandMatrix4 out = VrHandMath::Identity();
++        float axis[3] = { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
++        const float s = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
++        const float c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
++        if (s < 1e-6f)
++            return out;
++        for (float& v : axis)
++            v /= s;
++        const float ang = std::atan2(s, c) * weight;
++        const float ca = std::cos(ang), sa = std::sin(ang), t = 1.f - ca;
++        const float x = axis[0], y = axis[1], z = axis[2];
++        VrHandMath::Set(out, 0, 0, t * x * x + ca);     VrHandMath::Set(out, 0, 1, t * x * y - sa * z); VrHandMath::Set(out, 0, 2, t * x * z + sa * y);
++        VrHandMath::Set(out, 1, 0, t * x * y + sa * z); VrHandMath::Set(out, 1, 1, t * y * y + ca);     VrHandMath::Set(out, 1, 2, t * y * z - sa * x);
++        VrHandMath::Set(out, 2, 0, t * x * z - sa * y); VrHandMath::Set(out, 2, 1, t * y * z + sa * x); VrHandMath::Set(out, 2, 2, t * z * z + ca);
++        return out;
++    }
++
++    // Rotation about a unit axis (joint frame).
++    VrHandMatrix4 MakeAxisRotation(const float axis[3], float radians)
++    {
++        VrHandMatrix4 out = VrHandMath::Identity();
++        const float ca = std::cos(radians), sa = std::sin(radians), t = 1.f - ca;
++        const float x = axis[0], y = axis[1], z = axis[2];
++        VrHandMath::Set(out, 0, 0, t * x * x + ca);     VrHandMath::Set(out, 0, 1, t * x * y - sa * z); VrHandMath::Set(out, 0, 2, t * x * z + sa * y);
++        VrHandMath::Set(out, 1, 0, t * x * y + sa * z); VrHandMath::Set(out, 1, 1, t * y * y + ca);     VrHandMath::Set(out, 1, 2, t * y * z - sa * x);
++        VrHandMath::Set(out, 2, 0, t * x * z - sa * y); VrHandMath::Set(out, 2, 1, t * y * z + sa * x); VrHandMath::Set(out, 2, 2, t * z * z + ca);
++        return out;
++    }
++
++    VrHandMatrix4 MakeLocalZRotation(float radians)
++    {
++        VrHandMatrix4 out = VrHandMath::Identity();
++        const float c = std::cos(radians);
++        const float s = std::sin(radians);
++        VrHandMath::Set(out, 0, 0, c);
++        VrHandMath::Set(out, 0, 1, -s);
++        VrHandMath::Set(out, 1, 0, s);
++        VrHandMath::Set(out, 1, 1, c);
++        return out;
++    }
++
++    // L4D2VR VrHandSkeletonRuntime::BuildSummaryCurlPalette — GLB bind locals
++    // plus OpenVR summary curls. No ozz.
++    bool PathContainsI(const std::string& path, const char* needle)
++    {
++        if (!needle || needle[0] == '\0')
++            return false;
++        const size_t nlen = std::strlen(needle);
++        if (nlen == 0 || nlen > path.size())
++            return false;
++        for (size_t i = 0; i + nlen <= path.size(); ++i)
++        {
++            size_t j = 0;
++            for (; j < nlen; ++j)
++            {
++                char a = path[i + j];
++                char b = needle[j];
++                if (a >= 'A' && a <= 'Z')
++                    a = static_cast<char>(a - 'A' + 'a');
++                if (b >= 'A' && b <= 'Z')
++                    b = static_cast<char>(b - 'A' + 'a');
++                if (a != b)
++                    break;
++            }
++            if (j == nlen)
++                return true;
++        }
++        return false;
++    }
++
++    // HEV and bare-hand rips share ValveBiped hinges (index–pinky opposite
++    // SteamVR glove +Z). Do not negate SteamVR vr_glove fallback assets.
++    bool AssetUsesValveBipedCurl(const VrHandMeshAsset& asset)
++    {
++        return PathContainsI(asset.sourcePath, "hev_glove")
++            || PathContainsI(asset.sourcePath, "bare_hand");
++    }
++
++    // Everything about a hand asset that does not depend on the live finger
++    // curls: joint lookups, bind-local matrices, a parents-first evaluation
++    // order and the curl sign. Built once per asset. The old per-call version
++    // rebuilt 15 joint-name strings, ran ~450 std::string compares, allocated
++    // four vectors and resolved the hierarchy in O(joints^2) passes — per
++    // hand, per eye, per frame.
++    struct HandRig
++    {
++        bool built = false;
++        bool valid = false;
++        bool valveBiped = false;
++        bool rightHand = false;
++        int fingerJoint[vr::VRFinger_Count][3]{};
++        std::vector<VrHandMatrix4> bindLocal;
++        std::vector<int> order;
++        std::vector<VrHandMatrix4> scratchLocal;
++        std::vector<VrHandMatrix4> scratchModel;
++        // Inputs of the last palette so an identical request (the second eye
++        // of the same frame, or idle hands) is a no-op.
++        bool paletteValid = false;
++        float lastCurl[vr::VRFinger_Count]{};
++        float lastGripCurlMin = -1.f;
++        float lastGmanThumb[3]{};
++        float lastStraight = 0.f;
++        float lastStraightIndex = 0.f;
++        float lastIndexRot[3][3]{};
++        float lastFlat[3]{};   // flat hand (big push buttons): straighten, bend, spread
++        float lastGmanRot[3][3]{};
++        float lastGmanStraight = 0.f;
++        float lastThumbSwing = 0.f;
++    };
++
++    void BuildHandRig(const VrHandMeshAsset& asset, HandRig& rig)
++    {
++        rig.built = true;
++        rig.valid = false;
++        rig.paletteValid = false;
++        const bool rightHand = FindNameIndex(asset.jointNames, "wrist_r") >= 0;
++        const bool leftHand = FindNameIndex(asset.jointNames, "wrist_l") >= 0;
++        if (!rightHand && !leftHand)
++            return;
++
++        rig.rightHand = rightHand;
++        const char suffix = rightHand ? 'r' : 'l';
++        static const char* kFingerNames[vr::VRFinger_Count] =
++        {
++            "thumb",
++            "index",
++            "middle",
++            "ring",
++            "pinky"
++        };
++        for (int finger = 0; finger < vr::VRFinger_Count; ++finger)
++        {
++            for (int segment = 0; segment < 3; ++segment)
++            {
++                const std::string jointName = std::string("finger_") +
++                    kFingerNames[finger] + "_" + static_cast<char>('0' + segment) + "_" + suffix;
++                const int joint = FindNameIndex(asset.jointNames, jointName);
++                if (joint < 0)
++                    return;
++                rig.fingerJoint[finger][segment] = joint;
++            }
++        }
++
++        const size_t n = asset.jointNames.size();
++        if (asset.jointParents.size() < n || asset.inverseBindMatrices.size() < n
++            || asset.bindMatrices.size() < n)
++            return;
++        rig.bindLocal.resize(n);
++        for (size_t joint = 0; joint < n; ++joint)
++            rig.bindLocal[joint] = BuildBindLocalMatrix(asset, static_cast<int>(joint));
++
++        // Parents-first order, same fixpoint the old loop computed each call.
++        rig.order.clear();
++        rig.order.reserve(n);
++        std::vector<bool> resolved(n, false);
++        size_t unresolved = n;
++        for (size_t pass = 0; pass < n && unresolved > 0; ++pass)
++        {
++            bool progressed = false;
++            for (size_t joint = 0; joint < n; ++joint)
++            {
++                if (resolved[joint])
++                    continue;
++                const int parent = asset.jointParents[joint];
++                if (parent >= 0 && (parent >= static_cast<int>(n) || !resolved[static_cast<size_t>(parent)]))
++                    continue;
++                rig.order.push_back(static_cast<int>(joint));
++                resolved[joint] = true;
++                --unresolved;
++                progressed = true;
++            }
++            if (!progressed)
++                return;
++        }
++        // HEV/bare ValveBiped index–pinky hinges are opposite SteamVR glove +Z.
++        // Thumb already curls inward on the ripped mesh. Do not negate
++        // SteamVR vr_glove fallback assets.
++        rig.valveBiped = AssetUsesValveBipedCurl(asset);
++        rig.scratchLocal.resize(n);
++        rig.scratchModel.resize(n);
++        rig.valid = true;
++    }
++
++    // L4D2VR VrHandSkeletonRuntime::BuildSummaryCurlPalette — GLB bind locals
++    // plus OpenVR summary curls. No ozz.
++    bool BuildSummaryCurlPalette(
++        const VrHandMeshAsset& asset,
++        HandRig& rig,
++        const vr::VRSkeletalSummaryData_t& summary,
++        std::vector<VrHandMatrixRows3x4>& outPalette,
++        float gripCurlMin,
++        float gmanThumb = 0.f,
++        float straightMiddle = 0.f,
++        float thumbSwingDeg = 0.f,
++        float straightIndex = 0.f,
++        float straightFlat = 0.f)
++    {
++        if (!rig.built)
++            BuildHandRig(asset, rig);
++        if (!rig.valid)
++            return false;
++
++        float curls[vr::VRFinger_Count];
++        for (int finger = 0; finger < vr::VRFinger_Count; ++finger)
++        {
++            float curl = std::clamp(summary.flFingerCurl[finger], -0.5f, 1.0f);
++            if (gripCurlMin > 0.f)
++            {
++                // Thumb (finger 0): keep nearly open so it does not clip into
++                // the pistol grip. Other fingers use the grip floor.
++                const float minCurl = (finger == 0) ? 0.05f : gripCurlMin;
++                if (curl < minCurl)
++                    curl = minCurl;
++            }
++            curls[finger] = curl;
++        }
++        // Gesture thumb: lies across the folded fingers instead of curling
++        // through them, which takes a swing at its root as well as a curl.
++        // Only the ripped gloves have these hinges; others just curl.
++        const float thumbWeight = rig.valveBiped ? gmanThumb : 0.f;
++        if (!rig.valveBiped && gmanThumb > curls[0])
++            curls[0] = gmanThumb;
++        const float gmanThumbState[3] = {
++            thumbWeight,
++            thumbWeight * bmvr::g_VrGmanThumbCurl,
++            thumbWeight * bmvr::g_VrGmanThumbSwingDeg * (3.14159265f / 180.f),
++        };
++        const size_t n = asset.jointNames.size();
++        if (rig.paletteValid && outPalette.size() == n && rig.lastGripCurlMin == gripCurlMin
++            && std::memcmp(curls, rig.lastCurl, sizeof(curls)) == 0
++            && std::memcmp(gmanThumbState, rig.lastGmanThumb, sizeof(gmanThumbState)) == 0
++            && rig.lastStraight == straightMiddle && rig.lastGmanStraight == bmvr::g_VrGmanFingerStraight
++            && rig.lastStraightIndex == straightIndex
++            && std::memcmp(rig.lastIndexRot, bmvr::g_ButtonFingerRot, sizeof(rig.lastIndexRot)) == 0
++            && rig.lastFlat[0] == straightFlat && rig.lastFlat[1] == bmvr::g_ButtonFlatBendDeg
++            && rig.lastFlat[2] == bmvr::g_ButtonFlatSpreadDeg
++            && std::memcmp(rig.lastGmanRot, bmvr::g_VrGmanFingerRot, sizeof(rig.lastGmanRot)) == 0
++            && rig.lastThumbSwing == thumbSwingDeg)
++            return true;
++
++        static const float kMaxCurlRadians[vr::VRFinger_Count][3] =
++        {
++            { 0.75f, 0.90f, 0.65f },
++            { 1.15f, 1.25f, 0.90f },
++            { 1.15f, 1.25f, 0.90f },
++            { 1.15f, 1.25f, 0.90f },
++            { 1.15f, 1.25f, 0.90f },
++        };
++        // Thumb joint angles of the gesture at g_VrGmanThumbCurl 1.
++        static const float kGmanThumbRadians[3] = { 0.30f, 0.60f, 0.40f };
++
++        std::vector<VrHandMatrix4>& localMatrices = rig.scratchLocal;
++        std::vector<VrHandMatrix4>& modelMatrices = rig.scratchModel;
++        localMatrices.assign(rig.bindLocal.begin(), rig.bindLocal.end());
++        for (int finger = 0; finger < vr::VRFinger_Count; ++finger)
++        {
++            const float sign = (rig.valveBiped && finger > 0) ? -1.f : 1.f;
++            for (int segment = 0; segment < 3; ++segment)
++            {
++                const size_t joint = static_cast<size_t>(rig.fingerJoint[finger][segment]);
++                float radians = sign * curls[finger] * kMaxCurlRadians[finger][segment];
++                // Thumb in/out (levers, carried flare; user 2026-12-07: round a
++                // thick handle the thumb swings in toward the palm, not down):
++                // the gesture's root swing hinge, + = in, mirrored per hand.
++                if (finger == 0 && segment == 0 && thumbSwingDeg != 0.f)
++                    localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint],
++                        MakeLocalYRotation((rig.rightHand ? -1.f : 1.f) * thumbSwingDeg * (3.14159265f / 180.f)));
++                if (finger == 0 && thumbWeight > 0.f)
++                {
++                    radians = (1.f - thumbWeight) * radians + gmanThumbState[1] * kGmanThumbRadians[segment];
++                    if (segment == 0)
++                    {
++                        // The rigs are mirrored, so the swing changes sign per hand.
++                        const float swing = (rig.rightHand ? -1.f : 1.f) * gmanThumbState[2];
++                        localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint], MakeLocalYRotation(swing));
++                    }
++                }
++                localMatrices[joint] = VrHandMath::Multiply(
++                    localMatrices[joint],
++                    MakeLocalZRotation(radians));
++            }
++        }
++
++        // Straight middle finger (G-Man gesture on the Black Mesa gloves):
++        // each segment turned so it continues the one before it (the first
++        // along the wrist -> knuckle line). Bending back about the curl axis
++        // made it zig-zag sideways on these rigs, whose joint axes are not
++        // square to the finger (user 2026-11-19: "crooked").
++        // Same for the pointing index finger (push buttons, straightIndex);
++        // both take per-joint bend / side / twist rows on top (rot: VrGmanFinger*,
++        // ButtonFinger*), and
++        // for all four fingers of the flat hand (big push buttons, straightFlat).
++        auto straighten = [&](int finger, float amount, const float (*rot3)[3], float blend = -1.f)
++        {
++            const bool curlAfter = rot3 != nullptr;
++            auto trans = [&](size_t j, float out[3]) {
++                for (int r = 0; r < 3; ++r)
++                    out[r] = VrHandMath::Get(rig.bindLocal[j], r, 3);
++            };
++            auto norm = [](float v[3]) {
++                const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
++                if (l < 1e-6f)
++                    return false;
++                v[0] /= l; v[1] /= l; v[2] /= l;
++                return true;
++            };
++            const int* fj = rig.fingerJoint[finger];
++            const float sign = rig.valveBiped ? -1.f : 1.f;
++            for (int segment = 0; segment < 3; ++segment)
++            {
++                const size_t joint = static_cast<size_t>(fj[segment]);
++                // Bone direction in the joint's own frame: towards the next
++                // joint; the tip has none, so it reuses the previous
++                // segment's (same joint-frame convention along the finger).
++                float bone[3];
++                trans(static_cast<size_t>(fj[segment < 2 ? segment + 1 : 2]), bone);
++                // Where it should point, in the parent frame: along this
++                // joint's offset from the parent (the parent's bone).
++                float want[3];
++                trans(joint, want);
++                if (!norm(bone) || !norm(want))
++                    continue;
++                // Into the joint frame (rotation part of the bind local, transposed).
++                float a[3];
++                for (int r = 0; r < 3; ++r)
++                    a[r] = VrHandMath::Get(rig.bindLocal[joint], 0, r) * want[0]
++                        + VrHandMath::Get(rig.bindLocal[joint], 1, r) * want[1]
++                        + VrHandMath::Get(rig.bindLocal[joint], 2, r) * want[2];
++                localMatrices[joint] = VrHandMath::Multiply(rig.bindLocal[joint], MakeTurnTowards(bone, a, amount));
++                // Finger tuning (ButtonFinger* / VrGmanFinger* rows), scaled with the
++                // straightening's blend: bend / side / twist in the finger's own
++                // frame (the bone, the joint's curl axis squared to it, their
++                // cross). The joint axes themselves are not square to the
++                // finger on these rigs: a plain curl about them bent it sideways.
++                if (curlAfter)
++                {
++                    float bend[3] = { 0.f, 0.f, 1.f };
++                    const float d = bend[0] * bone[0] + bend[1] * bone[1] + bend[2] * bone[2];
++                    for (int k = 0; k < 3; ++k)
++                        bend[k] -= bone[k] * d;
++                    if (norm(bend))
++                    {
++                        const float side[3] = { bone[1] * bend[2] - bone[2] * bend[1], bone[2] * bend[0] - bone[0] * bend[2], bone[0] * bend[1] - bone[1] * bend[0] };
++                        const float mirror = rig.rightHand ? -1.f : 1.f;
++                        const float w = (blend >= 0.f ? std::min(1.f, blend) : std::min(1.f, amount)) * (3.14159265f / 180.f);
++                        const float* rot = rot3[segment];
++                        if (rot[0] != 0.f)
++                            localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint], MakeAxisRotation(bend, sign * rot[0] * w));
++                        if (rot[1] != 0.f)
++                            localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint], MakeAxisRotation(side, mirror * rot[1] * w));
++                        if (rot[2] != 0.f)
++                            localMatrices[joint] = VrHandMath::Multiply(localMatrices[joint], MakeAxisRotation(bone, mirror * rot[2] * w));
++                    }
++                }
++            }
++        };
++        if (straightMiddle > 0.f)
++            // straightMiddle = the gesture's blend (grip fold); the joint rows
++            // follow it, not the straighten amount, so they work at any straighten.
++            straighten(2, straightMiddle * bmvr::g_VrGmanFingerStraight, bmvr::g_VrGmanFingerRot, straightMiddle);
++        if (straightIndex > 0.f)
++            straighten(1, straightIndex, bmvr::g_ButtonFingerRot);
++        if (straightFlat > 0.f)
++        {
++            // Flat hand: every finger along its knuckle line, then one bend
++            // on all joints and a fan (index toward the thumb, ring and
++            // pinky away; middle stays). Blended in with straightFlat.
++            const float w = std::min(1.f, straightFlat / std::max(0.01f, bmvr::g_ButtonFlatStraight));
++            const float bend = bmvr::g_ButtonFlatBendDeg * w;
++            const float spread = bmvr::g_ButtonFlatSpreadDeg * w;
++            static const float kFan[5] = { 0.f, 1.f, 0.f, -1.f, -2.f };
++            for (int f = 1; f < 5; ++f)
++            {
++                // The rows are scaled by min(1, amount) inside; undo that so
++                // the blend comes from w alone.
++                const float k = 1.f / std::max(0.01f, std::min(1.f, straightFlat));
++                const float rot[3][3] = { { bend * k, spread * kFan[f] * k, 0.f }, { bend * k, 0.f, 0.f }, { bend * k, 0.f, 0.f } };
++                straighten(f, straightFlat, rot);
++            }
++        }
++
++        for (const int j : rig.order)
++        {
++            const size_t joint = static_cast<size_t>(j);
++            const int parent = asset.jointParents[joint];
++            modelMatrices[joint] = (parent >= 0)
++                ? VrHandMath::Multiply(modelMatrices[static_cast<size_t>(parent)], localMatrices[joint])
++                : localMatrices[joint];
++        }
++
++        outPalette.resize(n);
++        for (size_t joint = 0; joint < n; ++joint)
++        {
++            outPalette[joint] = VrHandMath::ToRows3x4(VrHandMath::Multiply(
++                modelMatrices[joint],
++                asset.inverseBindMatrices[joint]));
++        }
++        std::memcpy(rig.lastCurl, curls, sizeof(curls));
++        std::memcpy(rig.lastGmanThumb, gmanThumbState, sizeof(gmanThumbState));
++        rig.lastStraight = straightMiddle;
++        rig.lastGmanStraight = bmvr::g_VrGmanFingerStraight;
++        rig.lastStraightIndex = straightIndex;
++        std::memcpy(rig.lastIndexRot, bmvr::g_ButtonFingerRot, sizeof(rig.lastIndexRot));
++        rig.lastFlat[0] = straightFlat;
++        rig.lastFlat[1] = bmvr::g_ButtonFlatBendDeg;
++        rig.lastFlat[2] = bmvr::g_ButtonFlatSpreadDeg;
++        std::memcpy(rig.lastGmanRot, bmvr::g_VrGmanFingerRot, sizeof(rig.lastGmanRot));
++        rig.lastThumbSwing = thumbSwingDeg;
++        rig.lastGripCurlMin = gripCurlMin;
++        rig.paletteValid = true;
++        return true;
++    }
++
+diff --git a/src/vr_reload_parts.inc b/src/vr_reload_parts.inc
+new file mode 100644
+index 0000000..0ed6c74
+--- /dev/null
++++ b/src/vr_reload_parts.inc
+@@ -0,0 +1,39 @@
++const ReloadGhost::PartDef& ReloadGhost::Def(int part)
++{
++    // Bone names as in vr.cpp MagReload::Def / hooks.cpp ApplyGrenadePinBones.
++    static const PartDef kDefs[kCount] = {
++        { "glock_mag", "models/weapons/v_glock.mdl", { "bone_clip", nullptr, nullptr }, true },
++        { "glock_slide", "models/weapons/v_glock.mdl", { "Bone01", nullptr, nullptr }, false },
++        { "mp5_mag", "models/weapons/v_mp5.mdl", { "Clip_New", nullptr, nullptr }, true },
++        { "mp5_bolt", "models/weapons/v_mp5.mdl", { "Bolt_New", nullptr, nullptr }, false },
++        { "shotgun_shell", "models/weapons/v_shotgun.mdl", { "bone_shell", nullptr, nullptr }, false },
++        { "shotgun_pump", "models/weapons/v_shotgun.mdl", { "bone_pump", nullptr, nullptr }, false },
++        { "crossbow_mag", "models/weapons/v_crossbow.mdl", { "clip_export_bone", nullptr, nullptr }, true },
++        { "grenade_pin", "models/weapons/v_grenade.mdl", { "Grenade_Pin2", "Grenade_Pin1", "Grenad_Pin1" }, false },
++        { "357_loader", "models/weapons/v_357.mdl", { "speed_loader", nullptr, nullptr }, false },
++        { "crossbow_handle", "models/weapons/v_crossbow.mdl", { "handle", nullptr, nullptr }, false },
++        { "glock_round", "models/weapons/v_mp5.mdl", { "Shell_New", nullptr, nullptr }, false },
++    };
++    // Black Mesa: Blue Shift's own viewmodels (bshift_models_dir.vpk), same
++    // bone names (each magazine carries its top round as a child) except the
++    // single-shot crossbow, whose "magazine" is its one bolt.
++    static const PartDef kBlueShift[kCount] = {
++        { "glock_mag", "models/weapons/v_glock.mdl", { "bone_clip", nullptr, nullptr }, true },
++        { "glock_slide", "models/weapons/v_glock.mdl", { "Bone01", nullptr, nullptr }, false },
++        { "mp5_mag", "models/weapons/v_mp5.mdl", { "Clip_New", nullptr, nullptr }, true },
++        { "mp5_bolt", "models/weapons/v_mp5.mdl", { "Bolt_New", nullptr, nullptr }, false },
++        { "shotgun_shell", "models/weapons/v_shotgun.mdl", { "bone_shell", nullptr, nullptr }, false },
++        { "shotgun_pump", "models/weapons/v_shotgun.mdl", { "bone_pump", nullptr, nullptr }, false },
++        { "crossbow_bolt", "models/weapons/v_crossbow.mdl", { "Bolt01_bone", nullptr, nullptr }, false },
++        { "grenade_pin", "models/weapons/v_grenade.mdl", { "Grenade_Pin2", "Grenade_Pin1", "Grenad_Pin1" }, false },
++        { "357_loader", "models/weapons/v_357.mdl", { "speed_loader", nullptr, nullptr }, false },
++        // The crossbow's handle: the slider its knob is part of.
++        { "crossbow_handle", "models/weapons/v_crossbow.mdl", { "slider_export_bone", nullptr, nullptr }, false },
++        { "none", nullptr, { nullptr, nullptr, nullptr }, false },
++    };
++    static const PartDef kNoneDef{ "none", nullptr, { nullptr, nullptr, nullptr }, false };
++    if (part < 0 || part >= kCount)
++        return kNoneDef;
++    return bmvr::IsBlueShift() ? kBlueShift[part] : kDefs[part];
++}
++
+diff --git a/src/vr_weapon_layout.inc b/src/vr_weapon_layout.inc
+new file mode 100644
+index 0000000..f4d1197
+--- /dev/null
++++ b/src/vr_weapon_layout.inc
+@@ -0,0 +1,205 @@
++    constexpr float kMenuHandForwardHu = 4.f;
++    constexpr float kSelectSizeHu = 20.f;
++    constexpr int kPanelPx = 1024;
++    constexpr int kRadiusPx = 100;
++    constexpr int kGapPx = 0;
++    constexpr int kCursorPx = 10;
++    // Source shareddefs.h MAX_WEAPON_SLOTS. Black Mesa HUD buckets are 0-4.
++    constexpr int kMaxWeaponSlots = 6;
++    constexpr int kMaxWeaponPositions = 20;
++    constexpr float kPi = 3.14159265f;
++    constexpr float kRadiusHu = kSelectSizeHu * (static_cast<float>(kRadiusPx) / kPanelPx);
++    constexpr float kGapHu = kSelectSizeHu * (static_cast<float>(kGapPx) / kPanelPx);
++    constexpr float kCursorRadiusHu = kSelectSizeHu * (static_cast<float>(kCursorPx) / kPanelPx);
++    constexpr float kSqrt3 = 1.73205080757f;
++    // Same-column centers 2R apart. The flat-top hex in the 2R quad is only
++    // ~1.64R tall, which leaves a gutter like the sketch (close, not touching).
++    constexpr float kHexSize = (2.f * kRadiusHu) / kSqrt3;
++
++    enum WeaponKind
++    {
++        KindUnknown = 0,
++        KindCrowbar,
++        KindGlock,
++        KindRevolver,
++        KindMp5,
++        KindShotgun,
++        KindCrossbow,
++        KindRpg,
++        KindGauss,
++        KindGluon,
++        KindHivehand,
++        KindGrenade,
++        KindSatchel,
++        KindTripmine,
++        KindSnark,
++        KindHeadcrab,
++        KindCount
++    };
++
++    void LowerCopy(char* dst, size_t dstSize, const char* src)
++    {
++        if (!dst || dstSize == 0)
++            return;
++        size_t n = 0;
++        if (src)
++        {
++            for (; n + 1 < dstSize && src[n]; ++n)
++                dst[n] = static_cast<char>(tolower(static_cast<unsigned char>(src[n])));
++        }
++        dst[n] = 0;
++    }
++
++    bool NameHas(const char* lower, const char* token)
++    {
++        return lower && token && std::strstr(lower, token) != nullptr;
++    }
++
++    WeaponKind KindFromNames(const char* model, const char* net)
++    {
++        char m[128]{};
++        char n[80]{};
++        LowerCopy(m, sizeof(m), model);
++        LowerCopy(n, sizeof(n), net);
++        auto has = [&](const char* t) { return NameHas(m, t) || NameHas(n, t); };
++        if (has("crowbar") || has("wrench"))
++            return KindCrowbar;
++        if (has("glock") || has("pistol") || has("9mm") || has("beretta"))
++            return KindGlock;
++        if (has("357") || has("python") || has("revolver"))
++            return KindRevolver;
++        if (has("mp5") || has("smg") || has("mp5k"))
++            return KindMp5;
++        if (has("shotgun") || has("spas") || has("pump"))
++            return KindShotgun;
++        if (has("crossbow"))
++            return KindCrossbow;
++        if (has("rpg") || has("rocket"))
++            return KindRpg;
++        if (has("gauss") || has("tau"))
++            return KindGauss;
++        if (has("egon") || has("gluon"))
++            return KindGluon;
++        if (has("hgun") || has("hive") || has("hornet"))
++            return KindHivehand;
++        if (has("grenade") || has("frag"))
++            return KindGrenade;
++        if (has("satchel"))
++            return KindSatchel;
++        if (has("tripmine") || has("trip"))
++            return KindTripmine;
++        if (has("squeak") || has("snark"))
++            return KindSnark;
++        if (has("headcrab"))
++            return KindHeadcrab;
++        return KindUnknown;
++    }
++
++    const char* LabelForKind(WeaponKind kind)
++    {
++        switch (kind)
++        {
++        case KindCrowbar: return "CROWBAR";
++        case KindGlock: return "GLOCK";
++        case KindRevolver: return "357";
++        case KindMp5: return "MP5";
++        case KindShotgun: return "SHOTGUN";
++        case KindCrossbow: return "XBOW";
++        case KindRpg: return "RPG";
++        case KindGauss: return "TAU";
++        case KindGluon: return "GLUON";
++        case KindHivehand: return "HIVE";
++        case KindGrenade: return "FRAG";
++        case KindSatchel: return "SATCHEL";
++        case KindTripmine: return "TRIP";
++        case KindSnark: return "SNARK";
++        case KindHeadcrab: return "CRAB";
++        default: return "WEAPON";
++        }
++    }
++
++    const char* DrawSoundForKind(WeaponKind kind)
++    {
++        // scripts/game_sounds from bms_misc_000.vpk. Missing names fall back
++        // to 2D common/wpn_select.wav in FlushPendingWeaponSounds.
++        switch (kind)
++        {
++        case KindGlock: return "weapon_glock.Draw";
++        case KindRevolver: return "weapon_357.draw";
++        case KindMp5: return "weapon_mp5.Draw";
++        case KindShotgun: return "weapon_shotgun.draw";
++        case KindCrossbow: return "weapon_crossbow.Draw";
++        case KindRpg: return "weapon_rpg.Draw";
++        case KindGauss: return "weapon_tau.Draw";
++        case KindGrenade: return "weapon_frag.Draw";
++        case KindSnark: return "weapon_snark.draw";
++        default: return nullptr;
++        }
++    }
++
++    const char* HudVtfNameForKind(WeaponKind kind)
++    {
++        switch (kind)
++        {
++        case KindCrowbar: return "weapon_crowbar.vtf";
++        case KindGlock: return "weapon_glock.vtf";
++        case KindRevolver: return "weapon_357.vtf";
++        case KindMp5: return "weapon_mp5.vtf";
++        case KindShotgun: return "weapon_shotgun.vtf";
++        case KindCrossbow: return "weapon_crossbow.vtf";
++        case KindRpg: return "weapon_rpg.vtf";
++        case KindGauss: return "weapon_tau.vtf";
++        case KindGluon: return "weapon_gluon.vtf";
++        case KindHivehand: return "weapon_hivehand.vtf";
++        case KindGrenade: return "weapon_frag.vtf";
++        case KindSatchel: return "weapon_satchel.vtf";
++        case KindTripmine: return "weapon_tripmine.vtf";
++        case KindSnark: return "weapon_snark.vtf";
++        default: return nullptr;
++        }
++    }
++
++    bool KindIsThrowable(WeaponKind kind)
++    {
++        return kind == KindGrenade || kind == KindSatchel
++            || kind == KindTripmine || kind == KindSnark;
++    }
++
++    bool OffsetForKind(WeaponKind kind, int& col, int& row)
++    {
++        switch (kind)
++        {
++        case KindCrowbar:  col =  0; row = -1; return true;
++        case KindShotgun:  col =  0; row =  1; return true;
++        case KindGlock:    col =  1; row =  0; return true;
++        case KindRevolver: col = -1; row =  0; return true;
++        case KindMp5:      col = -1; row =  1; return true;
++        case KindGrenade:  col =  1; row =  1; return true;
++        case KindCrossbow: col =  1; row = -1; return true;
++        case KindHivehand: col = -1; row = -1; return true;
++        case KindSatchel:  col =  2; row =  1; return true;
++        case KindTripmine: col =  2; row =  0; return true;
++        case KindSnark:    col =  2; row = -1; return true;
++        case KindRpg:      col = -2; row =  1; return true;
++        case KindGauss:    col = -2; row =  0; return true;
++        case KindGluon:    col = -2; row = -1; return true;
++        default: return false;
++        }
++    }
++
++    // even-q 5x3 brick (15 cells). Inner columns have 3 hexes, same as the
++    // sketch — not 2. Holster is (0,0); the other 14 take weapons.
++    constexpr int kWeaponHex[][2] = {
++        {  0, -1 }, {  0,  1 },
++        { -1, -1 }, { -1,  0 }, { -1,  1 },
++        {  1, -1 }, {  1,  0 }, {  1,  1 },
++        { -2, -1 }, { -2,  0 }, { -2,  1 },
++        {  2, -1 }, {  2,  0 }, {  2,  1 },
++    };
++
++    void OffsetToPlane(int col, int row, float& x, float& y)
++    {
++        x = kHexSize * 1.5f * static_cast<float>(col);
++        const float shove = (col & 1) ? -0.5f : 0.f;
++        y = kHexSize * kSqrt3 * (static_cast<float>(row) + shove);
++    }

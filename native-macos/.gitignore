@@ -1,0 +1,7 @@
+/bms_osx/
+/references/
+/local-kit/
+/vr-native/*-build/
+__pycache__/
+.DS_Store
+*.log

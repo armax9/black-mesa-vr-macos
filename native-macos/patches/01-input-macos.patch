@@ -1,0 +1,514 @@
+diff --git a/platform/macos/CMakeLists.txt b/platform/macos/CMakeLists.txt
+new file mode 100644
+index 0000000..5e1f735
+--- /dev/null
++++ b/platform/macos/CMakeLists.txt
+@@ -0,0 +1,12 @@
++cmake_minimum_required(VERSION 3.20)
++project(BMVRInput LANGUAGES CXX)
++add_library(bmvr_input STATIC ../../src/vr_button_map.cpp)
++target_compile_features(bmvr_input PUBLIC cxx_std_17)
++target_compile_definitions(bmvr_input PUBLIC BMVR_STANDALONE_INPUT)
++target_include_directories(bmvr_input PUBLIC ../../src)
++if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
++  enable_testing()
++  add_executable(input_replay replay.cpp)
++  target_link_libraries(input_replay PRIVATE bmvr_input)
++  add_test(NAME touch_replay COMMAND input_replay)
++endif()
+diff --git a/platform/macos/replay.cpp b/platform/macos/replay.cpp
+new file mode 100644
+index 0000000..b39c184
+--- /dev/null
++++ b/platform/macos/replay.cpp
+@@ -0,0 +1,24 @@
++#include "openxr_bridge_protocol.h"
++#include "vr_button_map.h"
++int main() {
++    using namespace bmvr;
++    L4D2VROpenXrInputStateDesc frame{};
++    frame.valid = 1;
++    frame.reserved0 = L4D2VR_OPENXR_CONTROLLER_FAMILY_TOUCH;
++    auto& right = frame.rawHands[1];
++    right.valid = 1;
++    ButtonMapper mapper;
++    ButtonMapContext context{};
++    mapper.Update(frame, context, 0);
++    right.trigger = 1;
++    mapper.Update(frame, context, 16);
++    if (!mapper.Pressed(BindAction::Fire)) return 1;
++    mapper.Suspend();
++    mapper.Update(frame, context, 32);
++    if (mapper.Held(BindAction::Fire)) return 2;
++    right.trigger = 0;
++    mapper.Update(frame, context, 48);
++    right.trigger = 1;
++    mapper.Update(frame, context, 64);
++    return mapper.Pressed(BindAction::Fire) ? 0 : 3;
++}
+diff --git a/src/vr_button_map.cpp b/src/vr_button_map.cpp
+index decf10b..a8af0a3 100644
+--- a/src/vr_button_map.cpp
++++ b/src/vr_button_map.cpp
+@@ -2,10 +2,31 @@
+ // See vr_button_map.h.
+ 
+ #include "vr_button_map.h"
++#ifdef BMVR_STANDALONE_INPUT
++#include <strings.h>
++#include <cstdio>
++namespace bmvr {
++    static float g_ButtonHoldMs = 500.f;
++    static float g_StickJumpCrouchAngle = 30.f;
++    static float g_StickJumpCrouchThreshold = 0.8f;
++    static bool g_TurnBlocksJumpCrouch = false;
++    void ConfigureStandaloneInput(float holdMs, float angle, float threshold, bool blocks)
++    {
++        g_ButtonHoldMs = holdMs;
++        g_StickJumpCrouchAngle = angle;
++        g_StickJumpCrouchThreshold = threshold;
++        g_TurnBlocksJumpCrouch = blocks;
++    }
++}
++#define _stricmp strcasecmp
++#define BMVR_MAP_LOG(...) std::fprintf(stderr, __VA_ARGS__), std::fputc('\n', stderr)
++#else
+ #include "bmvr_session_log.h"
+ 
+ #include "bmvr_flags.h"
+ #include "game.h"
++#define BMVR_MAP_LOG Game::logMsg
++#endif
+ #include "openxr_bridge_protocol.h"
+ 
+ #include <algorithm>
+@@ -56,6 +77,10 @@ namespace bmvr
+ 
+         // Overrides from VR/config.txt / the panel, key "touch.right.face1[.hold]".
+         std::mutex g_BindMutex;
++#ifdef BMVR_STANDALONE_INPUT
++        // Every mutation increments this counter under the same lock as the maps.
++        uint32_t g_BindGeneration = 0;
++#endif
+         std::map<std::string, BindAction> g_BindOverrides;
+         // Families whose move stick is the right one (Bind.<family>.movestick=right).
+         std::map<uint32_t, bool> g_MoveStickRight;
+@@ -280,6 +305,18 @@ namespace bmvr
+         return s;
+     }
+ 
++#ifdef BMVR_STANDALONE_INPUT
++    BindSlot FixedButtons::slot(uint32_t family, int hand, BindInput input) const
++    {
++        BindSlot s = DefaultBind(family, hand, input);
++        if (!crouchHold && s.press == BindAction::CrouchHold) s.press = BindAction::CrouchToggle;
++        if (!sprintToggle && s.press == BindAction::SprintToggle) s.press = BindAction::Sprint;
++        if (squareLight && s.press == BindAction::PrevWeapon) s.press = BindAction::Flashlight;
++        if (!triangleSettings && s.hold == BindAction::VrSettings) s.hold = BindAction::Nothing;
++        return s;
++    }
++#endif
++
+     bool MoveStickRight(uint32_t family)
+     {
+         std::lock_guard<std::mutex> lock(g_BindMutex);
+@@ -287,10 +324,9 @@ namespace bmvr
+         return it != g_MoveStickRight.end() && it->second;
+     }
+ 
+-    BindSlot EffectiveBind(uint32_t family, int hand, BindInput input)
++    static BindSlot BindLocked(uint32_t family, int hand, BindInput input)
+     {
+         BindSlot s = DefaultBind(family, hand, input);
+-        std::lock_guard<std::mutex> lock(g_BindMutex);
+         auto p = g_BindOverrides.find(SlotKey(family, hand, input, false));
+         if (p != g_BindOverrides.end())
+             s.press = p->second;
+@@ -300,6 +336,12 @@ namespace bmvr
+         return s;
+     }
+ 
++    BindSlot EffectiveBind(uint32_t family, int hand, BindInput input)
++    {
++        std::lock_guard<std::mutex> lock(g_BindMutex);
++        return BindLocked(family, hand, input);
++    }
++
+     bool SetBindFromConfig(const char* key, const char* value)
+     {
+         // <family>.<hand>.<input>[.hold]
+@@ -325,17 +367,20 @@ namespace bmvr
+             const bool right = value && _stricmp(value, "right") == 0;
+             if (family == ~0u || !value || (!right && _stricmp(value, "left") != 0))
+             {
+-                Game::logMsg("Button map: ignored config Bind.%s=%s", key, value ? value : "");
++                BMVR_MAP_LOG("Button map: ignored config Bind.%s=%s", key, value ? value : "");
+                 return false;
+             }
+             std::lock_guard<std::mutex> lock(g_BindMutex);
++#ifdef BMVR_STANDALONE_INPUT
++            ++g_BindGeneration;
++#endif
+             g_MoveStickRight[family] = right;
+             return true;
+         }
+         BindAction a;
+         if (n < 3 || !ParseBindAction(value, a))
+         {
+-            Game::logMsg("Button map: ignored config Bind.%s=%s", key ? key : "", value ? value : "");
++            BMVR_MAP_LOG("Button map: ignored config Bind.%s=%s", key ? key : "", value ? value : "");
+             return false;
+         }
+         uint32_t family = ~0u;
+@@ -350,10 +395,13 @@ namespace bmvr
+         const bool hold = n >= 4 && _stricmp(parts[3], "hold") == 0;
+         if (family == ~0u || hand < 0 || input < 0 || (n >= 4 && !hold))
+         {
+-            Game::logMsg("Button map: ignored config Bind.%s=%s", key, value);
++            BMVR_MAP_LOG("Button map: ignored config Bind.%s=%s", key, value);
+             return false;
+         }
+         std::lock_guard<std::mutex> lock(g_BindMutex);
++#ifdef BMVR_STANDALONE_INPUT
++        ++g_BindGeneration;
++#endif
+         g_BindOverrides[SlotKey(family, hand, static_cast<BindInput>(input), hold)] = a;
+         return true;
+     }
+@@ -365,6 +413,9 @@ namespace bmvr
+         const std::string key = SlotKey(family, hand, input, hold);
+         configKey = "Bind." + key;
+         std::lock_guard<std::mutex> lock(g_BindMutex);
++#ifdef BMVR_STANDALONE_INPUT
++        ++g_BindGeneration;
++#endif
+         if ((hold ? def.hold : def.press) == a)
+         {
+             g_BindOverrides.erase(key);
+@@ -397,6 +448,9 @@ namespace bmvr
+         if (!sprintToggle)
+             wants.push_back({ 0, BindInput::StickClick, false, BindAction::Sprint, "SprintToggle" });
+         std::lock_guard<std::mutex> lock(g_BindMutex);
++#ifdef BMVR_STANDALONE_INPUT
++        ++g_BindGeneration;
++#endif
+         for (uint32_t f : kBindFamilies)
+         {
+             for (const Want& w : wants)
+@@ -416,7 +470,7 @@ namespace bmvr
+                     continue;   // the player's own mapping wins
+                 g_BindOverrides[key] = w.a;
+                 set.emplace_back("Bind." + key, BindActionToken(w.a));
+-                Game::logMsg("Button map: %s migrated to Bind.%s=%s", w.why, key.c_str(), BindActionToken(w.a));
++                BMVR_MAP_LOG("Button map: %s migrated to Bind.%s=%s", w.why, key.c_str(), BindActionToken(w.a));
+             }
+         }
+     }
+@@ -436,6 +490,9 @@ namespace bmvr
+             ResetBinds(f);
+             {
+                 std::lock_guard<std::mutex> lock(g_BindMutex);
++#ifdef BMVR_STANDALONE_INPUT
++                ++g_BindGeneration;
++#endif
+                 g_MoveStickRight[f] = true;
+             }
+             std::string key, value;
+@@ -450,7 +507,7 @@ namespace bmvr
+                 }
+             CollectBindConfig(f, set, drop);
+         }
+-        Game::logMsg("Button map: LeftHandedControls migrated: binds moved to the controller they acted on, move stick right");
++        BMVR_MAP_LOG("Button map: LeftHandedControls migrated: binds moved to the controller they acted on, move stick right");
+     }
+ 
+     bool VrSettingsMapped(uint32_t family)
+@@ -469,6 +526,9 @@ namespace bmvr
+     {
+         const std::string prefix = std::string(L4D2VR_ControllerFamilyName(StorageFamily(family))) + ".";
+         std::lock_guard<std::mutex> lock(g_BindMutex);
++#ifdef BMVR_STANDALONE_INPUT
++        ++g_BindGeneration;
++#endif
+         for (auto it = g_BindOverrides.begin(); it != g_BindOverrides.end();)
+             it = it->first.compare(0, prefix.size(), prefix) == 0 ? g_BindOverrides.erase(it) : std::next(it);
+         g_MoveStickRight.erase(StorageFamily(family));
+@@ -577,6 +637,9 @@ namespace bmvr
+         {
+             {
+                 std::lock_guard<std::mutex> lock(g_BindMutex);
++#ifdef BMVR_STANDALONE_INPUT
++                ++g_BindGeneration;
++#endif
+                 g_MoveStickRight[StorageFamily(family)] = true;
+             }
+             for (int hand = 0; hand < kBindHands; ++hand)
+@@ -592,7 +655,7 @@ namespace bmvr
+         }
+         for (const PresetEntry& e : p.entries)
+             SetBind(family, e.hand, e.input, e.hold, e.action, key, value);
+-        Game::logMsg("Button map: preset '%s' (%s)", BindPresets()[index].name,
++        BMVR_MAP_LOG("Button map: preset '%s' (%s)", BindPresets()[index].name,
+             L4D2VR_ControllerFamilyName(StorageFamily(family)));
+     }
+ 
+@@ -628,18 +691,33 @@ namespace bmvr
+     void ButtonMapper::Suspend()
+     {
+         if (m_Active)
+-            Game::logMsg("Button map: suspended (menu / VR panel / no raw inputs)");
++            BMVR_MAP_LOG("Button map: suspended (menu / VR panel / no raw inputs)");
+         m_Active = false;
++#ifdef BMVR_STANDALONE_INPUT
++        m_StickTurned = m_StickCrouchHeld = false;
++        for (int h = 0; h < kBindHands; ++h)
++        {
++            m_GripDown[h] = m_TriggerDown[h] = false;
++            for (auto& input : m_State[h])
++                input = InputState{};
++        }
++#endif
+         std::memset(m_Held, 0, sizeof(m_Held));
+         std::memset(m_PrevHeld, 0, sizeof(m_PrevHeld));
+     }
+ 
+     void ButtonMapper::LogLayout(const L4D2VROpenXrInputStateDesc& in) const
+     {
+-        Game::logMsg("Button map: controller %s (system '%s'), hold %d ms, move stick %s",
++        BMVR_MAP_LOG("Button map: controller %s (system '%s'), hold %d ms, move stick %s",
+             L4D2VR_ControllerFamilyName(m_Family), in.systemName, static_cast<int>(g_ButtonHoldMs),
++#ifdef BMVR_STANDALONE_INPUT
++            m_JumpHand == 0 ? "right" : "left");
++#else
+             MoveStickRight(m_Family) ? "right" : "left");
++#endif
++#ifndef BMVR_STANDALONE_INPUT
+         bmvr::session::Line("controller").Str("name", L4D2VR_ControllerFamilyName(m_Family)).Str("system", in.systemName);
++#endif
+         for (int hand = 0; hand < kBindHands; ++hand)
+         {
+             char line[512];
+@@ -649,7 +727,11 @@ namespace bmvr
+                 const BindInput input = static_cast<BindInput>(i);
+                 if (!BindInputExists(m_Family, in.rawHands[hand].buttons, hand, input))
+                     continue;
++#ifdef BMVR_STANDALONE_INPUT
++                const BindSlot s = m_Bindings[hand][i];
++#else
+                 const BindSlot s = EffectiveBind(m_Family, hand, input);
++#endif
+                 const BindSlot d = DefaultBind(m_Family, hand, input);
+                 len += std::snprintf(line + len, sizeof(line) - len, " %s=%s%s%s%s",
+                     BindInputLabel(m_Family, in.systemName, hand, input), BindActionToken(s.press),
+@@ -657,18 +739,57 @@ namespace bmvr
+                     s.hold != BindAction::Nothing ? BindActionToken(s.hold) : "",
+                     (s.press != d.press || s.hold != d.hold) ? "*" : "");
+             }
+-            Game::logMsg("%s", line);
++            BMVR_MAP_LOG("%s", line);
+         }
+     }
+ 
+     void ButtonMapper::Update(const L4D2VROpenXrInputStateDesc& in, const ButtonMapContext& ctx, uint32_t nowMs)
+     {
++#ifdef BMVR_STANDALONE_INPUT
++        const bool fixedChanged = m_FixedKey != ctx.fixed.key();
++        if (fixedChanged) {
++            Suspend();
++            m_FixedKey = ctx.fixed.key();
++        }
++#endif
+         const bool starting = !m_Active;
+         m_Active = true;
+         std::memcpy(m_PrevHeld, m_Held, sizeof(m_Held));
+         std::memset(m_Held, 0, sizeof(m_Held));
+ 
+         const uint32_t family = in.reserved0;
++#ifdef BMVR_STANDALONE_INPUT
++        // One coherent snapshot for both hands. Never mix old and new maps
++        // within an update, or allocate slot keys on the steady-state path.
++        uint32_t bindGen;
++        bool layoutChanged;
++        {
++            std::lock_guard<std::mutex> lock(g_BindMutex);
++            bindGen = g_BindGeneration;
++            layoutChanged = fixedChanged || family != m_Family || bindGen != m_LayoutGeneration;
++            if (layoutChanged)
++            {
++                auto it = g_MoveStickRight.find(StorageFamily(family));
++                m_JumpHand = !ctx.fixed.enabled && it != g_MoveStickRight.end() && it->second ? 0 : 1;
++                for (int h = 0; h < kBindHands; ++h)
++                    for (int i = 0; i < kBindInputCount; ++i)
++                        m_Bindings[h][i] = ctx.fixed.enabled
++                            ? ctx.fixed.slot(family, h, static_cast<BindInput>(i))
++                            : BindLocked(family, h, static_cast<BindInput>(i));
++            }
++        }
++        // A runtime can report the capabilities a frame after the family.
++        // Zero raw bits mean fallback defaults in BindInputExists.
++        bool profileChanged = false;
++        for (int h = 0; h < kBindHands; ++h)
++        {
++            const uint32_t bits = in.rawHands[h].buttons;
++            const uint32_t profile = bits ? (bits & 0x007f0000u) | 1u : 0u;
++            profileChanged |= m_ProfileBits[h] != profile;
++            m_ProfileBits[h] = profile;
++        }
++        if (layoutChanged || profileChanged)
++#else
+         // Re-log on a family change and on every bind change (panel).
+         uint32_t bindGen;
+         {
+@@ -680,19 +801,30 @@ namespace bmvr
+                 bindGen = bindGen * 31u + f * 2u + (right ? 1u : 0u);
+         }
+         if (family != m_Family || bindGen != m_LayoutGeneration)
++#endif
+         {
+             m_Family = family;
+             m_LayoutGeneration = bindGen;
+-            LogLayout(in);
++#ifdef BMVR_STANDALONE_INPUT
++            if (layoutChanged)
++#endif
++                LogLayout(in);
+             for (int a = 0; a < kBindActionCount; ++a)
+                 m_ActionHand[a] = -1;
+             for (int hand = 0; hand < kBindHands; ++hand)
+                 for (int i = 0; i < kBindInputCount; ++i)
+                 {
+                     const BindInput input = static_cast<BindInput>(i);
++#ifdef BMVR_STANDALONE_INPUT
++                    const bool stick = input == BindInput::StickUp || input == BindInput::StickDown;
++                    if (stick ? hand != m_JumpHand : !BindInputExists(family, in.rawHands[hand].buttons, hand, input))
++                        continue;
++                    const BindSlot s = m_Bindings[hand][i];
++#else
+                     if (!BindInputExists(family, in.rawHands[hand].buttons, hand, input))
+                         continue;
+                     const BindSlot s = EffectiveBind(family, hand, input);
++#endif
+                     for (BindAction a : { s.press, s.hold })
+                     {
+                         int8_t& h = m_ActionHand[static_cast<int>(a)];
+@@ -700,7 +832,11 @@ namespace bmvr
+                     }
+                 }
+         }
++#ifdef BMVR_STANDALONE_INPUT
++        const int jumpHand = m_JumpHand;
++#else
+         const int jumpHand = JumpCrouchStickHand(family);
++#endif
+ 
+         // Physical state per input.
+         bool down[kBindHands][kBindInputCount + 1] = {};
+@@ -708,7 +844,12 @@ namespace bmvr
+         {
+             const L4D2VROpenXrRawHandDesc& r = in.rawHands[hand];
+             if (!r.valid)
++            {
++#ifdef BMVR_STANDALONE_INPUT
++                m_GripDown[hand] = m_TriggerDown[hand] = false;
++#endif
+                 continue;
++            }
+             // Same thresholds as the helper's float actions (trigger 0.45),
+             // with a release point below them.
+             m_TriggerDown[hand] = r.trigger >= (m_TriggerDown[hand] ? 0.35f : 0.45f);
+@@ -765,7 +906,12 @@ namespace bmvr
+             down[jumpHand][static_cast<int>(BindInput::StickDown)] = dn;
+         }
+ 
++#ifdef BMVR_STANDALONE_INPUT
++        // Fixed pause uses kSettingsHoldMs in VR::ProcessInput.
++        const uint32_t holdMs = ctx.fixed.enabled ? 600u : static_cast<uint32_t>(g_ButtonHoldMs);
++#else
+         const uint32_t holdMs = static_cast<uint32_t>(g_ButtonHoldMs);
++#endif
+         constexpr uint32_t kPulseMs = 80; // a tap's press action when a hold is mapped too
+         constexpr uint32_t kWeaponMenuHoldMs = 180;
+         for (int hand = 0; hand < kBindHands; ++hand)
+@@ -773,6 +919,15 @@ namespace bmvr
+             for (int i = 0; i <= kBindInputCount; ++i)
+             {
+                 InputState& st = m_State[hand][i];
++#ifdef BMVR_STANDALONE_INPUT
++                // Tracking loss is not a tap. Require a release after reconnect.
++                if (!in.rawHands[hand].valid)
++                {
++                    st = InputState{};
++                    st.waitRelease = true;
++                    continue;
++                }
++#endif
+                 const bool isDown = down[hand][i];
+                 BindSlot slot;
+                 if (i == kBindInputCount)
+@@ -786,7 +941,11 @@ namespace bmvr
+                     }
+                 }
+                 else
++#ifdef BMVR_STANDALONE_INPUT
++                    slot = m_Bindings[hand][i];
++#else
+                     slot = EffectiveBind(family, hand, static_cast<BindInput>(i));
++#endif
+ 
+                 if (starting && isDown)
+                     st.waitRelease = true;
+@@ -847,7 +1006,7 @@ namespace bmvr
+             if (m_Held[a] && !m_PrevHeld[a])
+             {
+                 ++s_pressLogs;
+-                Game::logMsg("Button map: %s", kActions[a].token);
++                BMVR_MAP_LOG("Button map: %s", kActions[a].token);
+             }
+         }
+     }
+diff --git a/src/vr_button_map.h b/src/vr_button_map.h
+index 24f1dcf..5658ce6 100644
+--- a/src/vr_button_map.h
++++ b/src/vr_button_map.h
+@@ -130,12 +130,28 @@ namespace bmvr
+     void CollectBindConfig(uint32_t family, std::vector<std::pair<std::string, std::string>>& set,
+         std::vector<std::string>& drop);
+ 
++#ifdef BMVR_STANDALONE_INPUT
++    // Optional fixed layout. Its actions never enter the saved override map.
++    struct FixedButtons {
++        bool enabled=false, crouchHold=true, sprintToggle=true, squareLight=false, triangleSettings=true;
++        unsigned key() const {
++            return enabled ? 1u | (crouchHold<<1) | (sprintToggle<<2) | (squareLight<<3) | (triangleSettings<<4) : 0u;
++        }
++        BindSlot slot(uint32_t family, int hand, BindInput input) const;
++    };
++#endif
+     struct ButtonMapContext
+     {
++#ifdef BMVR_STANDALONE_INPUT
++        FixedButtons fixed;
++#endif
+         bool gripInGestureZone[kBindHands] = {}; // holster/shoulder zone: grip = grab
+         bool stickBlocked = false;               // weapon menu: right stick selects
+     };
+ 
++#ifdef BMVR_STANDALONE_INPUT
++    void ConfigureStandaloneInput(float holdMs, float angle, float threshold, bool blocks);
++#endif
+     class ButtonMapper
+     {
+     public:
+@@ -179,6 +195,12 @@ namespace bmvr
+         bool m_Active = false;
+         uint32_t m_Family = ~0u;
+         uint32_t m_LayoutGeneration = ~0u;
++#ifdef BMVR_STANDALONE_INPUT
++        BindSlot m_Bindings[kBindHands][kBindInputCount] = {};
++        uint32_t m_ProfileBits[kBindHands] = {};
++        int m_JumpHand = 1;
++        unsigned m_FixedKey = 0;
++#endif
+         bool m_StickTurned = false;
+         bool m_StickCrouchHeld = false;
+         bool m_TriggerDown[kBindHands]{};
