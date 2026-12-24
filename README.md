@@ -1,16 +1,18 @@
 # Black Mesa VR for macOS
 
-Play Black Mesa in VR on Apple Silicon with **CrossOver, DXVK and [MoltenVR](https://github.com/MoltenVR/MoltenVR-Preview)**.
+**[Download Native macOS Alpha 2](https://github.com/armax9/black-mesa-vr-macos/releases/tag/macos-v0.1.0-alpha.2)** · [Installation](https://github.com/armax9/black-mesa-vr-macos/blob/macos-native/native-macos/README.md) · [Changelog](https://github.com/armax9/black-mesa-vr-macos/blob/macos-native/native-macos/CHANGELOG.md)
 
-Tested on **M3 Max + Quest 3 over USB, HEVC at 200 Mbps**. Our earlier Office Complex benchmark reached approximately **72 FPS at 2144×2304 rendered pixels per eye**, with deferred shadows disabled. v71 has been tested successfully in the headset; a new performance comparison has not been run.
+The [native Apple Silicon port](https://github.com/armax9/black-mesa-vr-macos/tree/macos-native) uses Metal, OpenXR and MoltenVR. It requires a local build and a Steam copy of Black Mesa.
 
-**[Download the latest macOS release](https://github.com/armax9/black-mesa-vr-macos/releases/tag/v71-macos-preview)** · [Original Black Mesa VR](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/latest)
+## Archived CrossOver edition
 
-## What's new in v71
+This branch preserves the earlier CrossOver and DXVK source. The v70 and v71 downloads have been retired. The instructions below are for players who already have a copy of the old package.
+
+## Changes in v71
 
 This update integrates the full upstream range since our v70 baseline: **211 commits**, through [experimental-beta-26234270.6](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/tag/experimental-beta-26234270.6).
 
-- Compatibility with the latest Black Mesa public beta, **build 26234270**.
+- Compatibility with the Black Mesa public beta, **build 26234270**.
 - Water and reflective-floor rendering fixes, adjustable reflection strength, and HUD/colour-correction fixes.
 - Improved iron-sight alignment, crossbow scope, muzzle flashes and projectile origins; optional weapon laser.
 - Upstream VR settings panel, two-handed weapon handling, grenade handling and controller improvements.
@@ -18,7 +20,7 @@ This update integrates the full upstream range since our v70 baseline: **211 com
 - Updated MoltenVR frame transport, including coherent per-eye projection data and separate loading/transport flags.
 - **Launch with the normal Play button in Windows Steam through CrossOver.** The mod applies its performance and audio configuration automatically.
 
-The latest public beta was tested with this update. Compatibility code for main build **19042901** and earlier beta **25844216** is retained; those builds have not been retested with v71. Testing used CrossOver Preview. Regular CrossOver is expected to work with the same setup but has not been tested.
+The public beta at the time was tested with this update. Compatibility code for main build **19042901** and earlier beta **25844216** is retained; those builds have not been retested with v71. Testing used CrossOver Preview. Regular CrossOver is expected to work with the same setup but has not been tested.
 
 ## Features
 
@@ -55,7 +57,7 @@ For Preview, use `CrossOver Preview.app`. If CrossOver is installed elsewhere, u
 
 ### 3. Install the macOS mod
 
-1. Download and extract **BlackMesa-MoltenVR-v71-macOS.zip** from the [latest release](https://github.com/armax9/black-mesa-vr-macos/releases/tag/v71-macos-preview).
+1. Extract your existing **BlackMesa-MoltenVR-v71-macOS.zip** archive.
 2. Close Black Mesa.
 3. Double-click **Install.command**, then choose the Black Mesa folder containing `bms.exe`.
 
@@ -87,6 +89,6 @@ Mod options are in `VR/config.txt`. FSR and seated mode are disabled in the supp
 
 ## Source and credits
 
-Current sources are in this repository. The release also includes **BlackMesa-MoltenVR-v71-source.zip** and **SHA256SUMS.txt**. [Integration and validation notes](docs/macos-upstream-26234270.6.md) describe the build and compatibility work.
+This branch contains the archived CrossOver source. The native source kit is maintained on [macos-native](https://github.com/armax9/black-mesa-vr-macos/tree/macos-native).
 
 Based on [Black Mesa VR](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/latest), L4D2VR, DXVK, OpenXR and AMD FidelityFX FSR. Original copyright and license notices are retained. The source can be cross-built on macOS without a Windows VM.
