@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+case "${1-}" in
+    getcompatpath|getnativepath) printf '%s\n' "${2-}"; exit 0 ;;
+    run|waitforexitandrun|waitforexit) ;;
+    *) exit 0 ;;
+esac
+mkdir -p "$HOME/Library/Logs/Black Mesa VR"
+exec /usr/bin/arch -arm64 /usr/bin/python3 -I "$(dirname "$0")/play.py" "$@" >> "$HOME/Library/Logs/Black Mesa VR/Launch.log" 2>&1

@@ -1,69 +1,30 @@
-# Black Mesa VR · Native macOS Alpha 2
+# Install Black Mesa VR on macOS
 
-Play the Steam edition of Black Mesa in VR on Apple Silicon. The game runs natively on the Mac, renders both eyes with Metal and sends frames to [MoltenVR](https://github.com/MoltenVR/MoltenVR-Preview) over OpenXR. Development hardware includes an M3 Max and a Quest 3.
-
-This unofficial port combines [Black Mesa VR](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/tree/28b0985b67160606c398cc81fd71d1fd41badd01) by Hochgeschwindigkeitsrennfahrer and contributors with [bms_osx](https://github.com/Yash-Singh1/bms_osx/tree/c9ab102ea0facacade9bb7ce25ca6848ccb86006) by Yash-Singh1 and contributors. The native bridge uses the [Khronos OpenXR SDK](https://github.com/KhronosGroup/OpenXR-SDK). Thanks to all three projects and the MoltenVR team.
-
-**Source release · local build required.** Download the [Alpha 2 build kit](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.2/Black-Mesa-VR-Native-macOS-v0.1.0-alpha.2.zip). Game content and compiled engine libraries stay on your Mac. No CrossOver, Windows DLLs or SteamVR required. For the archived CrossOver source see [the main branch](https://github.com/armax9/black-mesa-vr-macos/tree/main).
-
-## What you can try
-
-- Stereo rendering, head tracking, tracked hands, motion aiming and wrist HUD.
-- Weapon selection, reload interactions, melee and physical climbing.
-- Navigate menus with the stick. Use A to confirm and B to go back.
-- Carry objects in your off hand while keeping a weapon ready. The latest changes also help you step off a ladder at the top.
-
-See the [Alpha 2 changelog](CHANGELOG.md) for dual-object carrying, the loading screen, the new upstream revision, performance measurements and known limits. Back up your saves before testing.
-
-## Upgrading from Alpha 1
-
-Close the game. If you enabled Steam integration, quit Steam and run `python3.12 -I steam.py disable` in the old kit with BMVR_GAME set. Switch back to flat mode from that kit using `bash local-kit/start-native-vr.command --flat`. Keep your old kit and saves. Extract Alpha 2 into a fresh folder and resume at step 3 below. Enable Steam integration from the new folder only after the direct launch works.
+You need an Apple Silicon Mac, [Black Mesa on Steam](https://store.steampowered.com/app/362890/), [NotProton](https://github.com/NotProtonNot/NotProton) for Steam Play and [MoltenVR](https://github.com/MoltenVR/MoltenVR-Preview). Before installing, set up [Homebrew](https://brew.sh/) and [Xcode](https://developer.apple.com/xcode/) or the Xcode Command Line Tools. Use an internet connection and back up your saves. No separate installation of the flat macOS port is needed.
 
 ## First launch
 
-1. Own [Black Mesa on Steam](https://store.steampowered.com/app/362890/). Install [NotProton](https://github.com/NotProtonNot/NotProton) and follow [the native port setup](https://github.com/Yash-Singh1/bms_osx/blob/c9ab102ea0facacade9bb7ce25ca6848ccb86006/README.md) using the pinned engine revision in [BUILD.md](BUILD.md). Launch the flat game once from Steam with the native tool, then quit the game. Keep an untouched copy of the native installation.
-2. Install full Xcode, CMake, Git, Python 3.12 and the listed [build dependencies](BUILD.md). Set up MoltenVR and connect the headset.
-3. Extract the build kit to a permanent, writable folder. In Terminal, change to the folder containing setup.sh. If using the repository, start in native-macos. Run the following once.
+1. [Download the Alpha 2 installer](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.2/Black-Mesa-VR-macOS-Alpha-2-Installer.zip) and unzip it. Keep the folder together.
+2. Double-click **Install.command**. Leave the window open until it says **Installed**. The first build takes several minutes.
+3. Restart Steam with NotProton. Open **Black Mesa → Properties → Compatibility**, enable **Force the use of a specific Steam Play compatibility tool** and select **Black Mesa VR (native macOS)**.
+4. Install Black Mesa in Steam if needed. Connect your headset in MoltenVR and press **Play**.
 
-```bash
-bash setup.sh
-```
+The installer checks the included Alpha 2 source kit, downloads pinned revisions and builds everything locally. It uses Homebrew to install any missing build dependencies, including Python 3.12, CMake and Qt 5. Steam supplies the game data, including games installed on external drives.
 
-This downloads the pinned source revisions, applies five patches, builds locally and creates local-kit. By default it reads the clean flat libraries from the blackmesa_native Steam Play tool. For a different clean installation, run `bash setup.sh "/path/to/clean/native/Black Mesa"` instead. For individual steps or a failed build see [BUILD.md](BUILD.md).
+## Switching versions
 
-4. In Steam, open **Manage → Browse local files**. Set BMVR_GAME to that actual game folder, including its full path. Keep Steam running. Run from the same directory as setup.sh.
+- **Already using the manual kit?** Close Black Mesa and leave your old kit in place. Select the new VR tool in Steam. It runs separately from the original **Black Mesa (native macOS)** tool. Existing manual VR preferences are not imported.
+- **Reinstall or update** by closing the game and opening the new `Install.command`. VR preferences stay in `~/Library/Application Support/Black Mesa VR/`. Saves and the game's own configuration use the Steam game folder.
+- **Remove VR** by choosing your previous compatibility tool in Steam, quitting the game and opening `Uninstall.command`. It moves only this VR tool to Trash. It leaves Steam, the game, saves, VR settings and Homebrew packages in place.
 
-```bash
-export BMVR_GAME="/path/to/SteamLibrary/steamapps/common/Black Mesa"
-bash local-kit/start-native-vr.command --check
-bash local-kit/start-native-vr.command
-```
+## Troubleshooting
 
-A nonzero number of different libraries before the first switch is expected. The launcher backs up changed files, switches libraries and starts the game. In a new Terminal, set BMVR_GAME again. If tracking fails, check the MoltenVR session and the runtime manifest at `~/Library/Application Support/MoltenVR/bin/moltenvr_openxr.json`.
+- **Only the flat tool appears** — quit Steam completely and restart it with NotProton. Check the last lines of `~/Library/Logs/Black Mesa VR/Install.log` if the VR tool is missing.
+- **Play returns to Steam** — connect MoltenVR first. Check `~/Library/Logs/Black Mesa VR/Launch.log` and the latest game log in `~/Library/Logs/Black Mesa/`.
+- **Rendering artifacts** — try `+mtl_fence_stage 0` in Steam launch options and restart the game.
 
-## Optional Steam Play button
+When reporting an issue, include the map, headset, Mac chip, macOS version and whether you see it in the headset or the mirror. Remove personal paths and identifiers from logs.
 
-After the direct launch works, close the game and quit Steam. With BMVR_GAME still set, run the following and restart Steam with NotProton.
+## Credits and source
 
-```bash
-python3.12 -I steam.py enable
-```
-
-Keep the local kit in place. This only handles the selected Black Mesa directory and the known native Steam Play script. An unknown script is left untouched. If the script differs, use the direct launcher.
-
-## Return to flat mode
-
-Close the game. If you enabled Steam integration, quit Steam and run the first command before moving the kit. The second command restores the packaged flat libraries. Then start Steam again.
-
-```bash
-python3.12 -I steam.py disable
-bash local-kit/start-native-vr.command --flat
-```
-
-For a one-step rollback of the last library switch, use `bash local-kit/start-native-vr.command --restore` instead of `--flat`. Keep the .bmvr-native backup folder in the game directory until recovery is complete.
-
-## Reporting problems
-
-Include the map name, headset, Mac chip, macOS version, build number, steps to reproduce and whether the issue appears in the headset, desktop mirror or both. Remove personal paths and identifiers from logs. Please keep reports for this unofficial build separate from upstream issues.
-
-See [upstream notices](notices/) and the [controller profile license](vr-native/backend/quest_touch_plus/LICENSE). The source projects retain their respective terms. Keep generated game libraries and game content private.
+Based on [Black Mesa VR](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/tree/28b0985b67160606c398cc81fd71d1fd41badd01), [bms_osx](https://github.com/Yash-Singh1/bms_osx/tree/c9ab102ea0facacade9bb7ce25ca6848ccb86006) and the [Khronos OpenXR SDK](https://github.com/KhronosGroup/OpenXR-SDK). See [changelog](CHANGELOG.md), [notices](notices/), [controller license](vr-native/backend/quest_touch_plus/LICENSE) and [manual developer build](BUILD.md). Keep generated game libraries private.
