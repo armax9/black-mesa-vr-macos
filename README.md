@@ -1,94 +1,27 @@
 # Black Mesa VR for macOS
 
-**[Download Native macOS Alpha 2](https://github.com/armax9/black-mesa-vr-macos/releases/tag/macos-v0.1.0-alpha.2)** · [Installation](https://github.com/armax9/black-mesa-vr-macos/blob/macos-native/native-macos/README.md) · [Changelog](https://github.com/armax9/black-mesa-vr-macos/blob/macos-native/native-macos/CHANGELOG.md)
+Play Black Mesa in VR on Apple Silicon. Your Mac renders both eyes with Metal and streams the game to your headset through OpenXR and MoltenVR. We develop and test on an M3 Max with a Quest 3.
 
-The [native Apple Silicon port](https://github.com/armax9/black-mesa-vr-macos/tree/macos-native) uses Metal, OpenXR and MoltenVR. It requires a local build and a Steam copy of Black Mesa.
+**[Download the Alpha 2 installer for Mac](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.2/Black-Mesa-VR-macOS-Alpha-2-Installer.zip)** · [Release notes](https://github.com/armax9/black-mesa-vr-macos/releases/tag/macos-v0.1.0-alpha.2) · [Setup and troubleshooting](https://github.com/armax9/black-mesa-vr-macos/blob/macos-native/native-macos/README.md)
 
-## Archived CrossOver edition
+## Play through Steam
 
-This branch preserves the earlier CrossOver and DXVK source. The v70 and v71 downloads have been retired. The instructions below are for players who already have a copy of the old package.
+You need an Apple Silicon Mac, [Black Mesa on Steam](https://store.steampowered.com/app/362890/), [NotProton](https://github.com/NotProtonNot/NotProton) for Steam Play and [MoltenVR](https://github.com/MoltenVR/MoltenVR-Preview). Before installing, set up [Homebrew](https://brew.sh/) and [Xcode](https://developer.apple.com/xcode/) or the Xcode Command Line Tools.
 
-## Changes in v71
+1. [Download the Alpha 2 installer](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.2/Black-Mesa-VR-macOS-Alpha-2-Installer.zip) and unzip it. Keep the folder together.
+2. Double-click **Install.command**. Leave the window open until it says **Installed**. The first build takes several minutes.
+3. Restart Steam with NotProton. Open **Black Mesa → Properties → Compatibility**, enable **Force the use of a specific Steam Play compatibility tool** and select **Black Mesa VR (native macOS)**.
+4. Install Black Mesa in Steam if needed. Connect your headset in MoltenVR and press **Play**.
 
-This update integrates the full upstream range since our v70 baseline: **211 commits**, through [experimental-beta-26234270.6](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/tag/experimental-beta-26234270.6).
+The installer uses Homebrew for missing dependencies and builds the native engine and VR mod together on your Mac. You only need to choose the Steam tool once. Back up your saves before trying the alpha.
 
-- Compatibility with the Black Mesa public beta, **build 26234270**.
-- Water and reflective-floor rendering fixes, adjustable reflection strength, and HUD/colour-correction fixes.
-- Improved iron-sight alignment, crossbow scope, muzzle flashes and projectile origins; optional weapon laser.
-- Upstream VR settings panel, two-handed weapon handling, grenade handling and controller improvements.
-- Save/pause overlays, scripted-camera handling and audio fixes.
-- Updated MoltenVR frame transport, including coherent per-eye projection data and separate loading/transport flags.
-- **Launch with the normal Play button in Windows Steam through CrossOver.** The mod applies its performance and audio configuration automatically.
+## In the headset
 
-The public beta at the time was tested with this update. Compatibility code for main build **19042901** and earlier beta **25844216** is retained; those builds have not been retested with v71. Testing used CrossOver Preview. Regular CrossOver is expected to work with the same setup but has not been tested.
+- Aim, reload and swing the crowbar with tracked controllers. Check health and ammo on your wrists.
+- Carry an object in each hand, turn valves and climb ladders.
+- Navigate menus with the stick. Press A to confirm and B to go back.
+- Keep looking around while the next map loads on a dark background.
 
-## Features
+## About the port
 
-- Stereo rendering with tracked headset and controllers through MoltenVR.
-- Main and pause menus with a right-hand laser pointer and trigger selection.
-- Large menu panels that stay in place when you turn your head.
-- Menu recentering when you reset your position in Quest; orange controller markers in menus.
-- Hold both thumbstick buttons for three seconds to recenter.
-- Two-handed aiming for supported long guns: hold the support grip to keep holding the weapon.
-- Smaller stereo aiming reticle and hand HUD.
-- **Optional FSR 1 upscaling (EASU + RCAS), disabled by default.**
-- **Optional seated mode with height compensation, disabled by default.**
-
-## Installation
-
-### 1. CrossOver and MoltenVR
-
-Install Windows Steam and Black Mesa in a CrossOver bottle. Select **DXVK** as the bottle's graphics backend.
-
-Install [MoltenVR and its Quest client](https://github.com/MoltenVR/MoltenVR-Preview), following its setup instructions. Register the MoltenVR OpenXR runtime in the same bottle, connect Quest and start a streaming session.
-
-### 2. MoltenVK
-
-Download the macOS libraries from [MoltenVK 1.4.2](https://github.com/KhronosGroup/MoltenVK/releases/tag/v1.4.2). MoltenVK translates Vulkan graphics to Metal; MoltenVR handles tracking and streaming.
-
-Quit CrossOver and its Windows applications. Back up the existing libraries, then copy the universal macOS `libMoltenVK.dylib` into both locations:
-
-```text
-/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/lib/x86_64/libMoltenVK.dylib
-/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/lib/aarch64/libMoltenVK.dylib
-```
-
-For Preview, use `CrossOver Preview.app`. If CrossOver is installed elsewhere, use that location. CrossOver updates may replace these libraries.
-
-### 3. Install the macOS mod
-
-1. Extract your existing **BlackMesa-MoltenVR-v71-macOS.zip** archive.
-2. Close Black Mesa.
-3. Double-click **Install.command**, then choose the Black Mesa folder containing `bms.exe`.
-
-The package includes the DLL, matching OpenXR helper, hands, weapon-wheel assets and configuration. The installer preserves existing mod settings, adds missing options and backs up replaced files under `VR/backups/`. Updating from v70 uses the same installer.
-
-The DLL and helper form a matching pair; the installer updates them together.
-
-## Launch from Steam
-
-In Windows Steam inside CrossOver, open **Black Mesa → Properties → Launch Options** and set this once:
-
-```text
--oldgameui -enabledxvk -novid -dev +developer 0
-```
-
-Start MoltenVR, then click **Play** in Steam. If Steam offers several launch choices, choose **Default**. Load your save from the menu.
-
-`-oldgameui` selects the classic menu. `-dev` skips the background 3D map, which avoids rendering corruption after loading a save from that menu. The mod loads `bmvr.cfg` itself; the macOS configuration applies the performance profile and audio settings automatically.
-
-## Configuration
-
-Mod options are in `VR/config.txt`. FSR and seated mode are disabled in the supplied defaults. Restart after changing them.
-
-- **FSR:** set `FSR=true` and a lower `RenderScale`, for example `0.75`. Its effect on frame time depends on the scene and hardware.
-- **Seated mode:** set `SeatedMode=true`; `SeatedHeightOffsetMeters` adds an optional height adjustment.
-- **VR settings:** open the gear entry in the weapon-selection menu for the upstream settings panel. Weapon laser and reflection controls are available there.
-
-`bms/cfg/bmvr_performance.cfg` contains the profile used for the earlier benchmark: deferred shadows disabled (`nr_shadow_active 1`) and VSync disabled. MSAA and FXAA were disabled for that measurement. Upstream frame-cap controls are available in the VR settings. Render resolution and headset stream resolution are separate settings.
-
-## Source and credits
-
-This branch contains the archived CrossOver source. The native source kit is maintained on [macos-native](https://github.com/armax9/black-mesa-vr-macos/tree/macos-native).
-
-Based on [Black Mesa VR](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/latest), L4D2VR, DXVK, OpenXR and AMD FidelityFX FSR. Original copyright and license notices are retained. The source can be cross-built on macOS without a Windows VM.
+This unofficial port combines [Black Mesa VR](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr) with [Yash-Singh1’s bms_osx](https://github.com/Yash-Singh1/bms_osx). The [macos-native branch](https://github.com/armax9/black-mesa-vr-macos/tree/macos-native) contains the [native patches and OpenXR bridge](https://github.com/armax9/black-mesa-vr-macos/tree/macos-native/native-macos) and [installer](https://github.com/armax9/black-mesa-vr-macos/tree/macos-native/installer). Full campaign testing is still in progress.
