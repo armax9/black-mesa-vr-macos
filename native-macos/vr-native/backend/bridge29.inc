@@ -7,7 +7,7 @@ void clear29(){
     for(auto &r:output29)r.command=0;
 }
 }
-extern "C" __attribute__((visibility("default"))) const bmvr29::Bridge *BMVRButtonsV29(){
+extern "C" __attribute__((visibility("default"))) const bmvr29::Bridge *BMVRButtonsV252(){
     static const bmvr29::Bridge api{
         [](const bmvr29::Request *v){
             std::lock_guard<std::mutex> lock(shotLock);

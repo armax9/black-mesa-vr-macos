@@ -3,14 +3,14 @@ namespace {
 bmvr130::Throw pulses130[128]{};
 void clear130(){for(auto &pulse:pulses130)pulse.command=0;}
 bmvr35::Request input35[128]{};
-bmvr35::Reply output35[8]{};
+bmvr35::Pair output35[8]{};
 void clear35(){
     clear130();
     for(auto &r:input35)r.command=0;
     for(auto &r:output35)r.command=0;
 }
 }
-extern "C" __attribute__((visibility("default"))) const bmvr35::Bridge *BMVRHoldV35(){
+extern "C" __attribute__((visibility("default"))) const bmvr35::Bridge *BMVRHoldV263(){
     static const bmvr35::Bridge api{
         [](const bmvr35::Request *v){
             std::lock_guard<std::mutex> lock(shotLock);
@@ -24,10 +24,16 @@ extern "C" __attribute__((visibility("default"))) const bmvr35::Bridge *BMVRHold
         },
         [](const bmvr35::Reply *v){
             std::lock_guard<std::mutex> lock(shotLock);
-            if(v && v->command>0)output35[v->command%8]=*v;
-            else {clear130();for(auto &r:output35)r.command=0;}
+            if(v && v->command>0 && unsigned(v->hand)<2){
+                auto &frame=output35[v->command%8];
+                if(frame.command!=v->command){frame={};frame.command=v->command;}
+                frame.hands[v->hand]=*v;
+            }
+            else if(v && unsigned(v->hand)<2){
+                for(auto &frame:output35)frame.hands[v->hand]={};
+            }else {clear130();for(auto &r:output35)r.command=0;}
         },
-        [](int n,bmvr35::Reply *out)->int{
+        [](int n,bmvr35::Pair *out)->int{
             if(!out || n<=0)return 0;
             std::lock_guard<std::mutex> lock(shotLock);
             for(int j=0;j<=5 && n>j;++j){

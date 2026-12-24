@@ -1,8 +1,8 @@
 diff --git a/src/vr.cpp b/src/vr.cpp
-index 941ee3e..c4f68da 100644
+index a57824f..afc10a3 100644
 --- a/src/vr.cpp
 +++ b/src/vr.cpp
-@@ -18325,54 +18325,8 @@ void VR::ClassifyViewmodel(const char* modelName, ViewmodelClass& out)
+@@ -18453,59 +18453,8 @@ void VR::ClassifyViewmodel(const char* modelName, ViewmodelClass& out)
      m[n] = 0;
      auto has = [&](const char* s) { return std::strstr(m, s) != nullptr; };
  
@@ -35,8 +35,13 @@ index 941ee3e..c4f68da 100644
 -    { out.ox = 9.f; out.oy = 8.f; out.oz = -9.5f; out.ax = -1.5f; out.ay = -4.5f; out.numpadKey = "shotgun"; }
 -    else if (has("crossbow"))
 -    { out.ox = 12.5f; out.oy = 11.35f; out.oz = -13.f; out.ax = 1.5f; out.ay = -3.5f; out.az = -3.f; out.numpadKey = "crossbow"; out.crossbow = true; }
+-    // RPG yaw -3: its idle points the tube 2.99 deg left of straight ahead
+-    // (vm_autopose reference "muzzle" yaw), so the laser, which runs along
+-    // the aim from the muzzle, met the wall right of the tube (user
+-    // 2026-12-18, confirmed in the headset). Turns about the controller: the
+-    // hand stays put.
 -    else if (has("rpg") || has("rocket"))
--    { out.ox = 12.f; out.oy = 10.5f; out.oz = -6.5f; out.ax = -1.f; out.numpadKey = "rpg"; }
+-    { out.ox = 12.f; out.oy = 10.5f; out.oz = -6.5f; out.ax = -1.f; out.ay = -3.f; out.numpadKey = "rpg"; }
 -    else if (has("gauss") || has("tau"))
 -    { out.ox = 15.f; out.oy = 11.5f; out.oz = -16.5f; out.ax = -5.5f; out.ay = -8.f; out.numpadKey = "gauss"; }
 -    else if (has("egon") || has("gluon"))
@@ -134,7 +139,7 @@ index 1eba9bd..4e42ee6 100644
      // stand-in glock round). Its null model crashed Blue Shift on the first
      // glove load (strlen in std::string, 2026-12-02).
 diff --git a/src/vr_hands.cpp b/src/vr_hands.cpp
-index 32e0993..239ec52 100644
+index 60c0b06..38e8aa6 100644
 --- a/src/vr_hands.cpp
 +++ b/src/vr_hands.cpp
 @@ -58,456 +58,7 @@ namespace
@@ -646,7 +651,7 @@ index e4056e1..2ee409a 100644
  namespace
  {
 diff --git a/src/vr_weapon_menu.cpp b/src/vr_weapon_menu.cpp
-index 61b7f9c..ca1e371 100644
+index dccdcfe..e954998 100644
 --- a/src/vr_weapon_menu.cpp
 +++ b/src/vr_weapon_menu.cpp
 @@ -29,23 +29,7 @@ namespace
@@ -877,10 +882,10 @@ index 61b7f9c..ca1e371 100644
      {
 diff --git a/src/vr_base_weapon_pose.inc b/src/vr_base_weapon_pose.inc
 new file mode 100644
-index 0000000..fcb1bdc
+index 0000000..4293673
 --- /dev/null
 +++ b/src/vr_base_weapon_pose.inc
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,53 @@
 +    // Plan Â§7: L4D2 empirical position tables (HMD-tuned starting point).
 +    // DME bake rest is logged via NoteViewmodelWeaponBake for pivot diagnosis
 +    // only â not 1:1 with L4D2 offsets (implementation-plan Â§7 evidence).
@@ -910,8 +915,13 @@ index 0000000..fcb1bdc
 +    { out.ox = 9.f; out.oy = 8.f; out.oz = -9.5f; out.ax = -1.5f; out.ay = -4.5f; out.numpadKey = "shotgun"; }
 +    else if (has("crossbow"))
 +    { out.ox = 12.5f; out.oy = 11.35f; out.oz = -13.f; out.ax = 1.5f; out.ay = -3.5f; out.az = -3.f; out.numpadKey = "crossbow"; out.crossbow = true; }
++    // RPG yaw -3: its idle points the tube 2.99 deg left of straight ahead
++    // (vm_autopose reference "muzzle" yaw), so the laser, which runs along
++    // the aim from the muzzle, met the wall right of the tube (user
++    // 2026-12-18, confirmed in the headset). Turns about the controller: the
++    // hand stays put.
 +    else if (has("rpg") || has("rocket"))
-+    { out.ox = 12.f; out.oy = 10.5f; out.oz = -6.5f; out.ax = -1.f; out.numpadKey = "rpg"; }
++    { out.ox = 12.f; out.oy = 10.5f; out.oz = -6.5f; out.ax = -1.f; out.ay = -3.f; out.numpadKey = "rpg"; }
 +    else if (has("gauss") || has("tau"))
 +    { out.ox = 15.f; out.oy = 11.5f; out.oz = -16.5f; out.ax = -5.5f; out.ay = -8.f; out.numpadKey = "gauss"; }
 +    else if (has("egon") || has("gluon"))

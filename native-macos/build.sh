@@ -12,7 +12,7 @@ case "${1:-}" in
    test -z "$(git -C "$1" status --porcelain --untracked-files=normal)"
   }
   check_repo bms_osx c9ab102ea0facacade9bb7ce25ca6848ccb86006
-  check_repo references/black-mesa-vr c29e4ec464571b8cfb755a9c72ab2219c280f060
+  check_repo references/black-mesa-vr 28b0985b67160606c398cc81fd71d1fd41badd01
   check_repo references/OpenXR-SDK 24a1f2b92d212501a2b1b8d30ffd53abf55fcfa8
   test "$(git -C bms_osx/lib rev-parse HEAD)" = 86a66ee92d9fda0a09f54a435e850faa7ab5d0fa
   for patch in "$PWD"/patches/0[1-4]-*.patch; do

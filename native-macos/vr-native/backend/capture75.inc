@@ -114,9 +114,11 @@ static void shutdown(){
 }
 }
 #include <dlfcn.h>
+#include "history250.inc"
 #include "pause93.inc"
 #include "scene95.inc"
 extern "C" __attribute__((visibility("default"))) int BMVRCapture75(int op){
+ if(op==250 || op==-250 || op==251 || op==252)return bmvr250history::request(op);
  if((op==1 || op==2 || op==93) && bmvr95::busy())return -1;
  if(op>=93 || op==-93)return bmvr93::request(op);
  if(op>0 && (bmvr93::phase==1 || bmvr93::phase==2))return -1;

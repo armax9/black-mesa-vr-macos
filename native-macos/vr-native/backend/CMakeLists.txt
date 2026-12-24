@@ -8,9 +8,6 @@ target_include_directories(bmvr_native_openxr PRIVATE ../../references/OpenXR-SD
 target_compile_options(bmvr_native_openxr PRIVATE -fobjc-arc -Wall -Wextra -Wno-missing-field-initializers)
 target_link_libraries(bmvr_native_openxr PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../openxr-build/src/loader/libopenxr_loader.dylib" "-framework Metal" "-framework Foundation")
 set_target_properties(bmvr_native_openxr PROPERTIES INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_NAME_DIR TRUE)
-add_executable(native_vr_probe probe.mm)
-target_compile_options(native_vr_probe PRIVATE -fobjc-arc)
-target_link_libraries(native_vr_probe PRIVATE bmvr_native_openxr "-framework Metal" "-framework Foundation")
 
 option(BMVR_UPSTREAM_INPUT "Build original Black Mesa VR action mapper" OFF)
 if(BMVR_UPSTREAM_INPUT)

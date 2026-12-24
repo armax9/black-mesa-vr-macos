@@ -7,7 +7,7 @@ void clear34(){
     for(auto &r:output34)r.command=0;
 }
 }
-extern "C" __attribute__((visibility("default"))) const bmvr34::Bridge *BMVRCarryV34(){
+extern "C" __attribute__((visibility("default"))) const bmvr34::Bridge *BMVRCarryV250(){
     static const bmvr34::Bridge api{
         [](const bmvr34::Request *v){
             std::lock_guard<std::mutex> lock(shotLock);

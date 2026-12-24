@@ -1,3 +1,4 @@
+#include <simd/simd.h>
 #import <Metal/Metal.h>
 #define XR_USE_GRAPHICS_API_METAL
 #include "openxr.h"
@@ -9,6 +10,8 @@
 #include <cstdlib>
 #include <algorithm>
 #include <chrono>
+#include <dispatch/dispatch.h>
+#include <cmath>
 #include <atomic>
 #include "pacing49.h"
 #include "optic56.h"
@@ -135,6 +138,7 @@ void endFrame(bool projection){
  if(bmvr95::exposed)bmvr95::finish95(sent&&projection);
  if(bmvr93::armed)bmvr93::finish(sent&&projection,g.queue);
  if(bmvr75::taking)bmvr75::finish(sent&&projection);
+ bmvr250history::finish(sent&&projection,g.queue);
  if(sent&&projection){
   int flags=mode49.load(std::memory_order_relaxed);
   int cap=flags?pace49.publish(Perf::now()*1000,g.frame.predictedDisplayPeriod,flags&3,flags&4):0;
@@ -145,6 +149,7 @@ void endFrame(bool projection){
  bmvr88::frame('U',sent&&projection,g.submitted+1);
  if(sent&&projection&&++g.submitted%300==0&&g.timings)fprintf(stderr,"[BMVR native] stereo submitted=%llu %ux%u\n",g.submitted,g.width,g.height);
 }
+#include "loading249.inc"
 int initialize(){
  if(g.instance&&g.system)return 1;
  if(g.instance){xrDestroyInstance(g.instance);g.instance={};}
@@ -284,6 +289,7 @@ int attach(void* device,void* queue){
 }
 void pose(BmvrPose& out,const XrPosef& in){memcpy(out.q,&in.orientation,16);memcpy(out.p,&in.position,12);}
 int begin(BmvrFrame* out){
+ if(load249.active.load()){if(out)*out={};return 0;}
  menu.valid=false;
 #ifdef BMVR_UPSTREAM_INPUT
  menu.frame={};
@@ -439,7 +445,7 @@ int begin(BmvrFrame* out){
 using EncodeCopy=int(*)(void*,void*,void*);
 int submitEye(unsigned e,void* texture,void *opaque,EncodeCopy encode){
 
- if(e>=2||!g.begun||!g.frame.shouldRender)return 0;
+ if(load249.active.load()||e>=2||!g.begun||!g.frame.shouldRender)return 0;
  id<MTLTexture> src=(__bridge id<MTLTexture>)texture;if(!src||src.width!=g.render.w||src.height!=g.render.h||src.pixelFormat!=MTLPixelFormatBGRA8Unorm){snprintf(g.error,sizeof(g.error),"Eye texture mismatch; expected BGRA8 %ux%u",g.render.w,g.render.h);return 0;}
  auto& eye=g.eyes[e];if(eye.copied)return 0;
  if(g.timings)perf.add(e?RightReady:LeftReady,(Perf::now()-perf.poseTime)*1000);
@@ -489,6 +495,7 @@ int submitEye(unsigned e,void* texture,void *opaque,EncodeCopy encode){
  if(bmvr95::exposed)bmvr95::read95(e,src,g.queue);
  if(bmvr93::armed)bmvr93::read(e,src,g.queue);
  if(bmvr75::taking)bmvr75::read(e,src,g.queue);
+ bmvr250history::eye(e,src);
  eye.copied=true;
  if(g.eyes[0].copied && g.eyes[1].copied)endFrame(true);
  return 1;
@@ -496,11 +503,12 @@ int submitEye(unsigned e,void* texture,void *opaque,EncodeCopy encode){
 int submit(unsigned e,void* texture){return submitEye(e,texture,nullptr,nullptr);}
 void recenter(){g.reset=true;}
 void shutdown(){
+ load249.stop();load249.pso=nil;
  fingers231.close();joints231=false;
  pickup202.store(-1,std::memory_order_relaxed);
  endFrame(false);
  if(g.queue){auto fence=[g.queue commandBuffer];[fence commit];[fence waitUntilCompleted];}
- bmvr95::shutdown95();bmvr93::shutdown();bmvr75::shutdown();
+ bmvr95::shutdown95();bmvr93::shutdown();bmvr250history::shutdown();bmvr75::shutdown();
  bmvr168::stop(true);
  bmvr162::closeSession(true);g.timings=false;
  bmvr143::shutdown();
@@ -525,6 +533,9 @@ const BmvrNativeApi api{1,initialize,attach,begin,submit,recenter,shutdown,error
 }
 extern "C" __attribute__((visibility("default"))) const BmvrNativeApi* BMVRNativeGetApi(uint32_t version){return version==1?&api:nullptr;}
 
+extern "C" __attribute__((visibility("default"))) void BMVRLoading249(int enable){
+ if(enable)load249.start();else load249.stop();
+}
 extern "C" __attribute__((visibility("default"))) int BMVRGaze118(int on,float step,float *out){
  return gaze118.read(on!=0,step,out);
 }
@@ -734,6 +745,8 @@ static int controls(int blocked,BmvrControls* out,uint32_t* actions){
  out->pause=mapper.Pressed(A::Pause);
  if(mapper.Pressed(A::HandsToggle))*actions|=BMVR_TOGGLE;
  if(mapper.Held(A::WeaponMenu)){*actions|=BMVR_WHEEL;out->turn=0;}
+ if(*actions&(BMVR_TOGGLE|BMVR_WHEEL))
+  *actions|=BmvrWheelBinding(mapper.ActionHand(A::WeaponMenu));
  if(mapper.Pressed(A::PrevWeapon))*actions|=BMVR_PREVIOUS;
  if(mapper.Pressed(A::NextWeapon))*actions|=BMVR_NEXT;
  return 1;

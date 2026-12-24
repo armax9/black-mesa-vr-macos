@@ -21,9 +21,12 @@ fetch() {
 }
 fetch bms_osx Yash-Singh1/bms_osx c9ab102ea0facacade9bb7ce25ca6848ccb86006
 git -C bms_osx submodule update --init --recursive
-fetch references/black-mesa-vr Hochgeschwindigkeitsrennfahrer/black-mesa-vr c29e4ec464571b8cfb755a9c72ab2219c280f060
+fetch references/black-mesa-vr Hochgeschwindigkeitsrennfahrer/black-mesa-vr 28b0985b67160606c398cc81fd71d1fd41badd01
 fetch references/OpenXR-SDK KhronosGroup/OpenXR-SDK 24a1f2b92d212501a2b1b8d30ffd53abf55fcfa8
 bash build.sh --prepare
+if [[ -z "${BMVR_STEAM_API:-}" && -f "$flat/bin/libsteam_api.dylib" ]]; then
+ export BMVR_STEAM_API="$(cd "$flat/bin" && pwd -P)/libsteam_api.dylib"
+fi
 bash build.sh --all
 python3.12 -I package.py "$flat" "$PWD/local-kit"
 echo 'Local kit ready. Follow README.md to launch or integrate with Steam.'

@@ -216,7 +216,7 @@ index 24b4c7b..f27a84d 100644
 +
 +#endif
 diff --git a/src/vr_pose_edit.cpp b/src/vr_pose_edit.cpp
-index 87a7f1b..ee60b99 100644
+index b6be09f..a68b3f3 100644
 --- a/src/vr_pose_edit.cpp
 +++ b/src/vr_pose_edit.cpp
 @@ -1,11 +1,14 @@
@@ -236,7 +236,17 @@ index 87a7f1b..ee60b99 100644
  
  #include <cmath>
  #include <cstdio>
-@@ -382,7 +385,10 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+@@ -275,6 +278,9 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+ 
+         void LoadDefaults()
+         {
++#ifdef BMVR_STANDALONE_HANDS
++            bmvr::clearFlare251();
++#endif
+             g_File.clear();
+             std::istringstream in(kDefaultPoses);
+             int n = 0, bad = 0;
+@@ -432,7 +438,10 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
          void LoadFrames()
          {
              g_FramesLoaded = true;
@@ -248,7 +258,7 @@ index 87a7f1b..ee60b99 100644
              std::string line;
              while (in && std::getline(in, line))
              {
-@@ -409,9 +415,19 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+@@ -459,9 +468,19 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
          void WriteFrames()
          {
              const std::string path = bmvr::VrFilePath("hand_frames.txt");
@@ -268,7 +278,7 @@ index 87a7f1b..ee60b99 100644
                  if (!out)
                      return;
                  out << kFramesHeader;
-@@ -433,7 +449,11 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+@@ -483,7 +502,11 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
                          out << buf;
                      }
              }
@@ -280,6 +290,29 @@ index 87a7f1b..ee60b99 100644
          }
  
          bool Near(const Frame& a, const Frame& b, float dt, float dr)
+@@ -502,6 +525,22 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+ 
+     void NoteControllers(uint32_t family, const char* systemName, bool aimPose, float indexRoll);
+ 
++#ifdef BMVR_STANDALONE_HANDS
++    extern "C" __attribute__((visibility("default"))) unsigned BMVRFlare251(float *out,unsigned count)
++    {
++        if (!out || count != sizeof(kFlareRows)/sizeof(kFlareRows[0]))
++            return 0;
++        std::lock_guard<std::mutex> lock(g_Lock);
++        CheckFile();
++        unsigned mask=0;
++        for (unsigned i=0; i<count; ++i)
++            if (std::isfinite(*kFlareRows[i].value)) {
++                out[i]=*kFlareRows[i].value;
++                mask|=1u<<i;
++            }
++        return mask;
++    }
++#endif
+     void Poll()
+     {
+         std::lock_guard<std::mutex> lock(g_Lock);
 diff --git a/src/vr_controller_candidates.inc b/src/vr_controller_candidates.inc
 new file mode 100644
 index 0000000..18b6a7f

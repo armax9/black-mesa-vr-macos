@@ -60,7 +60,7 @@ def package(workspace,dst,flat,templates):
   api['manifest'](pack)
   api['published'](pack,'runtime');api['published'](pack,'flat-runtime')
   os.rename(pack,dst)
- print('PASS 13 signed VR libraries, 11 flat libraries, local paths and manifest')
+ print(f'PASS {len(files)} signed VR libraries, {len(base)} flat libraries, local paths and manifest')
 if __name__=='__main__':
  if len(sys.argv)!=3:sys.exit('Usage: python3 package.py /path/to/clean/native/game /path/to/new/output')
  package(root,Path(sys.argv[2]).absolute(),Path(sys.argv[1]).resolve(),root/'vr-native')

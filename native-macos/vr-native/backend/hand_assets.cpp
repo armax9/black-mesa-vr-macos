@@ -98,6 +98,11 @@ static int buildHand29(int pose,const char* dir,int hev,int side,float trigger,f
   if(joints231)memcpy(c,joints231,sizeof(h.fingers231));
   if(pose==3)for(float &v:c)v=std::clamp(grip,0.f,1.f);
   if(pose==3 && thumb>=0)c[0]=std::clamp(thumb,0.f,1.f);
+  // vr_hands.cpp CarryFlareInHand. Pose 3 remains the generic grip,
+  // where negative thumb is the sentinel for a uniform curl.
+  if(pose==bmvr31::Flare251){
+   c[0]=thumb;c[1]=trigger;c[2]=c[3]=c[4]=grip;
+  }
   float index=0,flat=0;
   if(pose==1 || pose==2){
    // vr_hands.cpp 1844-1873. The other fingers fold only in the pointing pose.

@@ -1,10 +1,10 @@
-# Black Mesa VR · Native macOS Alpha 1
+# Black Mesa VR · Native macOS Alpha 2
 
 Play the Steam edition of Black Mesa in VR on Apple Silicon. The game runs natively on the Mac, renders both eyes with Metal and sends frames to [MoltenVR](https://github.com/MoltenVR/MoltenVR-Preview) over OpenXR. Development hardware includes an M3 Max and a Quest 3.
 
-This unofficial port combines [Black Mesa VR](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/tree/c29e4ec464571b8cfb755a9c72ab2219c280f060) by Hochgeschwindigkeitsrennfahrer and contributors with [bms_osx](https://github.com/Yash-Singh1/bms_osx/tree/c9ab102ea0facacade9bb7ce25ca6848ccb86006) by Yash-Singh1 and contributors. The native bridge uses the [Khronos OpenXR SDK](https://github.com/KhronosGroup/OpenXR-SDK). Thanks to all three projects and the MoltenVR team.
+This unofficial port combines [Black Mesa VR](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/tree/28b0985b67160606c398cc81fd71d1fd41badd01) by Hochgeschwindigkeitsrennfahrer and contributors with [bms_osx](https://github.com/Yash-Singh1/bms_osx/tree/c9ab102ea0facacade9bb7ce25ca6848ccb86006) by Yash-Singh1 and contributors. The native bridge uses the [Khronos OpenXR SDK](https://github.com/KhronosGroup/OpenXR-SDK). Thanks to all three projects and the MoltenVR team.
 
-**Source release · local build required.** Download the [Alpha 1 build kit](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.1/Black-Mesa-VR-Native-macOS-v0.1.0-alpha.1.zip). Game content and compiled engine libraries stay on your Mac. No CrossOver, Windows DLLs or SteamVR required. For the older CrossOver edition see [the main branch](https://github.com/armax9/black-mesa-vr-macos/tree/main).
+**Source release · local build required.** Download the [Alpha 2 build kit](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.2/Black-Mesa-VR-Native-macOS-v0.1.0-alpha.2.zip). Game content and compiled engine libraries stay on your Mac. No CrossOver, Windows DLLs or SteamVR required. For the archived CrossOver source see [the main branch](https://github.com/armax9/black-mesa-vr-macos/tree/main).
 
 ## What you can try
 
@@ -13,7 +13,11 @@ This unofficial port combines [Black Mesa VR](https://github.com/Hochgeschwindig
 - Navigate menus with the stick. Use A to confirm and B to go back.
 - Carry objects in your off hand while keeping a weapon ready. The latest changes also help you step off a ladder at the top.
 
-Alpha 1 corresponds to development build 247. The full campaign, all controller layouts and every ladder exit have not been verified. The latest ladder changes were tested with simulated controller input. Back up saves before testing.
+See the [Alpha 2 changelog](CHANGELOG.md) for dual-object carrying, the loading screen, the new upstream revision, performance measurements and known limits. Back up your saves before testing.
+
+## Upgrading from Alpha 1
+
+Close the game. If you enabled Steam integration, quit Steam and run `python3.12 -I steam.py disable` in the old kit with BMVR_GAME set. Switch back to flat mode from that kit using `bash local-kit/start-native-vr.command --flat`. Keep your old kit and saves. Extract Alpha 2 into a fresh folder and resume at step 3 below. Enable Steam integration from the new folder only after the direct launch works.
 
 ## First launch
 

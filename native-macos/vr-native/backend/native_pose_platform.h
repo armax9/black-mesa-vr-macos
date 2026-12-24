@@ -89,3 +89,23 @@ inline bool FindModelDir(uint32_t family,const char* sys,int hand,std::string& v
 }
 }
 }
+
+// Reuse the author's parser under PoseEdit::g_Lock. An absent value
+// inherits the native profile, including when a live edit is removed.
+#include <cmath>
+namespace bmvr {
+    inline float g_CarryFlareScale=NAN;
+    inline float g_CarryFlareTilt=NAN;
+    inline float g_CarryFlareSideTilt=NAN;
+    inline float g_CarryFlareGrip=NAN;
+    inline float g_CarryFlareForward=NAN;
+    inline float g_CarryFlareUp=NAN;
+    inline float g_CarryFlareLeft=NAN;
+    inline float g_CarryFlareFingerCurl=NAN;
+    inline float g_CarryFlareIndexCurl=NAN;
+    inline float g_CarryFlareThumbCurl=NAN;
+    inline float g_CarryFlareThumbSwing=NAN;
+    inline void clearFlare251(){
+        g_CarryFlareScale=g_CarryFlareTilt=g_CarryFlareSideTilt=g_CarryFlareGrip=g_CarryFlareForward=g_CarryFlareUp=g_CarryFlareLeft=g_CarryFlareFingerCurl=g_CarryFlareIndexCurl=g_CarryFlareThumbCurl=g_CarryFlareThumbSwing=NAN;
+    }
+}

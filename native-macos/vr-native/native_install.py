@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 BASE = tuple('bin/'+name+'.dylib' for name in
-             ('launcher','BlackMesaUI','sourcevr','engine','libtometal','shaderapimetal','datacache','materialsystem','filesystem_stdio')) + (
+             ('launcher','BlackMesaUI','stdshader_dx9','vphysics','sourcevr','engine','libtometal','shaderapimetal','datacache','materialsystem','filesystem_stdio')) + (
              'bms/bin/server.dylib','bms/bin/client.dylib')
 EXTRA = ('bin/libbmvr_native_openxr.dylib','bin/libopenxr_loader.dylib')
 FILES = BASE + EXTRA
