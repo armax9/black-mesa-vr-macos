@@ -1,11 +1,11 @@
-# Alpha 3 installer source
+# Alpha 4 installer source
 
-For installation, use the [installer ZIP](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.3/Black-Mesa-VR-macOS-Alpha-3-Installer.zip) and [player guide](../native-macos/README.md).
+For installation, use the [installer ZIP](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.4/Black-Mesa-VR-macOS-Alpha-4-Installer.zip) and [player guide](../native-macos/README.md).
 
-To reproduce the archive, download the [original Alpha 3 source kit](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.3/Black-Mesa-VR-Native-macOS-v0.1.0-alpha.3.zip) and run the following from this directory.
+To reproduce the archive, download the [original Alpha 4 source kit](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.4/Black-Mesa-VR-Native-macOS-v0.1.0-alpha.4.zip) and run the following from this directory.
 
 ```sh
-python3 make_zip.py /path/to/Black-Mesa-VR-Native-macOS-v0.1.0-alpha.3.zip
+python3 make_zip.py /path/to/Black-Mesa-VR-Native-macOS-v0.1.0-alpha.4.zip
 ```
 
 The packager verifies the published SHA-256 and embeds that kit under `files/source.zip`. Only the two Finder commands, three helpers and the unchanged source kit enter the ZIP. Compiled libraries and game assets stay local.

@@ -19,7 +19,12 @@ extern "C" __attribute__((visibility("default"))) int BMVRFitV289(int hev,int si
     auto world=VrHandMath::Multiply(basis,controllerWorld(side));
     Vector p(target[0],target[1],target[2]),dir(axis[0],axis[1],axis[2]),n(0,0,0);
     if(!(VectorNormalize(dir)>.01f))return 0;
-    if(wheel){n=Vector(wheel[0],wheel[1],wheel[2]);VectorNormalize(n);}
+    // A non-null zero axis means a lever. SDK VectorNormalize replaces
+    // zero with +Z, which would lock the fist to a fictitious wheel.
+    if(wheel){
+        n=Vector(wheel[0],wheel[1],wheel[2]);
+        if(!(VectorNormalize(n)>.01f))n=Vector(0,0,0);
+    }
     VrGloveRungXform xf{};
     const auto free=world;
     Vector face[2]{};

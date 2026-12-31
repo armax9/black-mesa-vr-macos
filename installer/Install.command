@@ -11,7 +11,7 @@ cd "$(dirname "$0")"
 export PATH="/opt/homebrew/opt/python@3.12/bin:/opt/homebrew/opt/cmake/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
 log="$HOME/Library/Logs/Black Mesa VR/Install.log"
 mkdir -p "$(dirname "$log")"
-echo "Black Mesa VR for macOS · Alpha 3"
+echo "Black Mesa VR for macOS · Alpha 4"
 echo "Installation log: $log"
 install_vr() {
     echo "[1/4] Checking your Mac and installing missing build dependencies..."

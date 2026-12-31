@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-DIGEST = 'e2aed61825195ec3de77bcf78a90844a9ebb4e3a69c6da396d43e6bebdbad0a2'
+DIGEST = '9585584be34a20f568e9b4816a9b671d733ad0d2fd83f4ee6def3bca5277b4e8'
 TOOL = 'blackmesa_vr_native'
 DISPLAY = 'Black Mesa VR (native macOS)'
 MARK = '.bmvr-owner'
@@ -137,7 +137,7 @@ def main():
             return
         if os.path.lexists(DEST):
             owned(DEST)
-        print('[2/4] Checking Alpha 3 and downloading pinned sources...')
+        print('[2/4] Checking Alpha 4 and downloading pinned sources...')
         with tempfile.TemporaryDirectory(prefix='bmvr-', dir='/private/tmp') as tmp:
             kit = extract(Path(tmp))
             build(kit)

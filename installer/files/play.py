@@ -36,6 +36,21 @@ def mount(retail, game):
             item.unlink()
 
 
+def campaign_args(retail, args):
+    # Steam may prepend its default -game. The engine uses the last one.
+    slots = [i for i, value in enumerate(args) if value == '-game']
+    if not slots or slots[-1]+1 >= len(args):
+        return args
+    selected = slots[-1]+1
+    if args[selected].lower() != 'bshift':
+        return args
+    for folder in (retail/'bshift',
+                   retail.parent.parent/'workshop/content/362890/2424633574/bshift'):
+        if (folder/'gameinfo.txt').is_file():
+            return args[:selected] + [str(folder)] + args[selected+1:]
+    raise SystemExit('Install Black Mesa: Blue Shift in Steam Workshop or remove -game bshift.')
+
+
 def main(argv):
     if len(argv) < 2 or Path(argv[1]).name.lower() != 'bms.exe':
         return
@@ -56,6 +71,7 @@ def main(argv):
                       BMVR_NATIVE_BINDS=str(profile/'native-bindings.cfg'),
                       BMVR_HAND_PROFILE=str(profile/'hand_poses.txt'))
     args = [x for x in argv[2:] if x not in ('-disabledxvk', '-forceuid3d9')]
+    args = campaign_args(retail, args)
     defaults = ['-metal', '-vr', '-novid', '-windowed', '-w', '1600', '-h', '900',
                 '+vr_first_person_uses_world_model', '0', '+r_drawviewmodel', '1',
                 '+vr_render_hud_in_world', '1']

@@ -4,12 +4,16 @@ You need an Apple Silicon Mac, [Black Mesa on Steam](https://store.steampowered.
 
 ## First launch
 
-1. [Download the Alpha 3 installer](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.3/Black-Mesa-VR-macOS-Alpha-3-Installer.zip) and unzip it. Keep the folder together.
+1. [Download the Alpha 4 installer](https://github.com/armax9/black-mesa-vr-macos/releases/download/macos-v0.1.0-alpha.4/Black-Mesa-VR-macOS-Alpha-4-Installer.zip) and unzip it. Keep the folder together.
 2. Double-click **Install.command**. Leave the window open until it says **Installed**. The first build takes several minutes.
 3. Restart Steam with NotProton. Open **Black Mesa → Properties → Compatibility**, enable **Force the use of a specific Steam Play compatibility tool** and select **Black Mesa VR (native macOS)**.
 4. Install Black Mesa in Steam if needed. Connect your headset in MoltenVR and press **Play**.
 
-The installer checks the included Alpha 3 source kit, downloads pinned revisions and builds everything locally. It uses Homebrew to install any missing build dependencies, including Python 3.12, CMake and Qt 5. Steam supplies the game data, including games installed on external drives.
+The installer checks the included Alpha 4 source kit, downloads pinned revisions and builds everything locally. It uses Homebrew to install any missing build dependencies, including Python 3.12, CMake and Qt 5. Steam supplies the game data, including games installed on external drives.
+
+## Optional campaigns
+
+For Black Mesa Blue Shift, install Steam Workshop item 2424633574 and add **-game bshift** to the launch options. A local bshift folder with gameinfo.txt takes priority. Clear the launch option to return to the base game. The launcher path has been tested with sample folders. Full add-on gameplay still needs verification.
 
 ## Switching versions
 

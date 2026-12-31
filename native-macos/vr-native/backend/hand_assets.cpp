@@ -245,3 +245,4 @@ int nativeCell(const char* model,const char* name,BmvrCell* cell){
 
 #include "skin166.inc"
 #include "wrist268.inc"
+#include "arm382.inc"

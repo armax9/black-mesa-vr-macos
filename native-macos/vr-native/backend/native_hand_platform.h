@@ -18,9 +18,11 @@ inline bool IsBmMilitary(){return campaign63("bmmilitary");}
 inline std::filesystem::path BaseAssets63(){
  auto p=std::filesystem::path(basePath);
  if(!p.has_filename())p=p.parent_path();
- if(campaign63("bms"))return p;
+ // The Steam tool runs in a private game tree. Workshop content lives
+ // beside the retail library, including when the base campaign is active.
  const char* root=std::getenv("BMVR_BASE_ASSETS");
  if(root && *root)return std::filesystem::path(root);
+ if(campaign63("bms"))return p;
  return p.parent_path()/"bms";
 }
 inline constexpr bool g_ArmClip=true;

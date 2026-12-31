@@ -1,4 +1,4 @@
-"""Package the reviewed Alpha 3 source kit and the Finder launchers."""
+"""Package the reviewed Alpha 4 source kit and the Finder launchers."""
 from pathlib import Path
 import hashlib
 import stat
@@ -7,14 +7,14 @@ import zipfile
 
 root = Path(__file__).resolve().parent
 kit = Path(sys.argv[1]).resolve()
-if hashlib.sha256(kit.read_bytes()).hexdigest() != 'e2aed61825195ec3de77bcf78a90844a9ebb4e3a69c6da396d43e6bebdbad0a2':
-    raise SystemExit('Use the original Native Alpha 3 release ZIP.')
-out = kit.parent/'Black-Mesa-VR-macOS-Alpha-3-Installer.zip'
+if hashlib.sha256(kit.read_bytes()).hexdigest() != '9585584be34a20f568e9b4816a9b671d733ad0d2fd83f4ee6def3bca5277b4e8':
+    raise SystemExit('Use the original Native Alpha 4 release ZIP.')
+out = kit.parent/'Black-Mesa-VR-macOS-Alpha-4-Installer.zip'
 with zipfile.ZipFile(out, 'w') as archive:
     for name in ('Install.command', 'Uninstall.command', 'files/install.py', 'files/run',
                  'files/play.py', 'files/source.zip'):
         source = kit if name == 'files/source.zip' else root/name
-        info = zipfile.ZipInfo('Black Mesa VR Alpha 3/'+name)
+        info = zipfile.ZipInfo('Black Mesa VR Alpha 4/'+name)
         info.create_system = 3
         mode = 0o755 if name.endswith('.command') or name == 'files/run' else 0o644
         info.external_attr = (stat.S_IFREG | mode) << 16

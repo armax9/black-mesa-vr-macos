@@ -1,3 +1,19 @@
+# Native macOS Alpha 4
+
+Native build 382 continues the [Windows Hands-On update](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/tag/stable-26768221.12) on [bms_osx](https://github.com/Yash-Singh1/bms_osx) with Metal and MoltenVR.
+
+## What changed since Alpha 3
+
+- **Weapons and hands.** Dropped magazines keep their remaining rounds. Improved manual reloading, support hand priority and crossbow handling. Adapted the original mod’s sleeve clipping for compatible weapon models.
+- **Interaction.** More consistent contact with door handles, push bars, lockers and hatches. Hands-only ladder mode now prevents accidental climbing when using nearby objects.
+- **Comfort and controls.** Updated wrist indicators, controller hints, gesture controls and reset options. Low health feedback now follows the upstream vibration settings.
+- **Graphics and audio.** Adjusted stereo glow and lightning, lever sounds and directional audio on Mac.
+- **Steam.** Faster browsing of large save lists. The launcher checks the selected game library for Blue Shift and the classic weapon pack, including libraries on external drives.
+
+## Test scope
+
+Automated tests exercised at least one behavior from each of the 84 applicable Windows release notes entries, using simulated tracking and inputs. Some checks used substitute data for add-ons and controllers. Full campaign play, real Workshop content, comfort and performance in a headset still need testing.
+
 # Native macOS Alpha 3
 
 Native build 351 brings the [Hands-On Update](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/tag/stable-26768221.11) and [its .12 fixes](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/tag/stable-26768221.12) to Apple Silicon through [bms_osx](https://github.com/Yash-Singh1/bms_osx), Metal and MoltenVR.
