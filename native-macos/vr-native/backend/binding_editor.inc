@@ -85,6 +85,18 @@ extern "C" int BMVRBindV15(int op,int slot,int hold,int delta,char *label,char *
  // Query only on a layout/edit event. Do not compare left-handed binds to the right-hand preset.
  // One-based: 0 is custom / unknown, never assume the factory set on a failed lookup.
  // Read-only physical controller queries. Prefer hold over tap as in FindBoundButton.
+ if(op==15){
+  if(currentLayout<0 || unsigned(slot)>2)return 0;
+  using A=bmvr::BindAction;
+  const A query[]={A::Fire,A::Reload,A::HandsToggle};
+  for(int h=1;h>=0;--h)for(int side=0;side<2;++side)for(int i=0;i<bmvr::kBindInputCount;++i){
+   const auto key=static_cast<bmvr::BindInput>(i);
+   if(!bmvr::BindInputExists(family84,slots84()==18?0xffff0000u:0u,side,key))continue;
+   const auto b=fixed148&bmvr148::Fixed?bmvr::DefaultBind(family84,side,key):bmvr::EffectiveBind(family84,side,key);
+   if((h?b.hold:b.press)==query[slot])return 1+16*side+bmvr::ctlmodel::PartOf(family84,side,key);
+  }
+  return 0;
+ }
  if(op==14)return (menu.frame.rawHands[0].valid?1:0)|(menu.frame.rawHands[1].valid?2:0);
  if(op==13){
   if(currentLayout<0 || !label)return 0;

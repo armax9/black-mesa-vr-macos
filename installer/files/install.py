@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-DIGEST = '4de9a46a55a5410d99a94ea71791fb875c84b2b8eae9dfed7fb640fe96059e11'
+DIGEST = 'e2aed61825195ec3de77bcf78a90844a9ebb4e3a69c6da396d43e6bebdbad0a2'
 TOOL = 'blackmesa_vr_native'
 DISPLAY = 'Black Mesa VR (native macOS)'
 MARK = '.bmvr-owner'
@@ -20,7 +20,7 @@ ROOT = Path.home()/'Library/Application Support'
 DEST = ROOT/'Steam/compatibilitytools.d'/TOOL
 SOURCES = (
     ('bms_osx', 'Yash-Singh1/bms_osx', 'c9ab102ea0facacade9bb7ce25ca6848ccb86006'),
-    ('references/black-mesa-vr', 'Hochgeschwindigkeitsrennfahrer/black-mesa-vr', '28b0985b67160606c398cc81fd71d1fd41badd01'),
+    ('references/black-mesa-vr', 'Hochgeschwindigkeitsrennfahrer/black-mesa-vr', '5a7f8cccf7689238b420a79429a3741ba399ec1b'),
     ('references/OpenXR-SDK', 'KhronosGroup/OpenXR-SDK', '24a1f2b92d212501a2b1b8d30ffd53abf55fcfa8'),
 )
 
@@ -137,7 +137,7 @@ def main():
             return
         if os.path.lexists(DEST):
             owned(DEST)
-        print('[2/4] Checking Alpha 2 and downloading pinned sources...')
+        print('[2/4] Checking Alpha 3 and downloading pinned sources...')
         with tempfile.TemporaryDirectory(prefix='bmvr-', dir='/private/tmp') as tmp:
             kit = extract(Path(tmp))
             build(kit)

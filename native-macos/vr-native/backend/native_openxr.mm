@@ -671,6 +671,7 @@ static void setLayout(int index){
  if(!canOpenPanel())bmvr::ApplyBindPreset(family,index);
  layoutChanged=true;
 }
+#include "vr_controller_models.h"
 #include "binding_editor.inc"
 static int controls(int blocked,BmvrControls* out,uint32_t* actions){
  *actions=0;
@@ -719,6 +720,8 @@ static int controls(int blocked,BmvrControls* out,uint32_t* actions){
   else if(down&L4D2VR_RAW_BUTTON_FACE1)*actions=BMVR_ACCEPT;
   else if(down66&L4D2VR_RAW_BUTTON_FACE1)*actions=BMVR_INDEX66;
   else if(down&L4D2VR_RAW_BUTTON_STICK_CLICK)*actions=BMVR_FOLD100;
+  else if(down66&L4D2VR_RAW_BUTTON_FACE2)*actions=BMVR_SETUP292;
+  if(r.valid && r.trigger>.65f && !noFaces84())*actions|=BMVR_RESET292;
   return 1;
  }
  const int move=!ctx.fixed.enabled && bmvr::MoveStickRight(f.reserved0)?1:0;
@@ -839,7 +842,10 @@ static int lookup(BmvrShot* shot){
 extern "C" int BMVRControlsV1(int blocked,BmvrControls* out){
  uint32_t ignored;return controls(blocked,out,&ignored);
 }
-extern "C" const BmvrGameplay* BMVRGameplayV2(){
+extern "C" __attribute__((visibility("default"))) float BMVRBodyV281(){
+ return g.session && g.space ? g.config94.width281():0;
+}
+extern "C" const BmvrGameplay* BMVRGameplayV293(){
  static const BmvrGameplay api={getTracking,nativeHand,nativeWeapon,record,lookup,nativeCell,controls};
  return &api;
 }

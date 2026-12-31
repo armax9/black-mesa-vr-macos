@@ -1,3 +1,4 @@
+#include "vr_finger_touch.h"
 #include "native_controls.h"
 #include "../../bms_osx/public/sourcevr/bmvr_hand31.h"
 #include "../../bms_osx/public/sourcevr/bmvr_button29.h"
@@ -31,6 +32,10 @@ struct Hand {
  float trigger=-1,grip=-1,thumb=-1,swing=0;
 };
 static Hand handCache[2][2];
+// Both Source bone substitution and mesh drawing consume the same solved pose.
+// Non-owning pointer into static per-side output, invalidated on pose changes.
+static const std::vector<VrHandMatrixRows3x4> *solved291[2][2]{};
+
 static float scale43=.8f,roll43=90.f,model191=.85f;
 static unsigned geometry43=1;
 static float offsets238[3][3]={{0,-.008f,-.1f},{0,-.008f,-.1f},{0,180,0}};
@@ -38,6 +43,24 @@ static VrHandMatrix4 controllerWorld(int side){
   const float *pos=offsets238[side],*rot=offsets238[2];
   return VrHandMath::BuildControllerWorld(Vector(0,0,0),QAngle(0,0,side?roll43:-roll43),
                   39.3700787f,model191,Vector(pos[0],pos[1],pos[2]),Vector(rot[0],rot[1],rot[2]));
+}
+static bool skin289(const VrHandMeshAsset &a,const std::vector<VrHandMatrixRows3x4> &palette,int side,std::vector<BmvrVertex> &vertices){
+  auto world=controllerWorld(side);
+  for(size_t i=0;i<a.vertices.size();i++){
+   const auto& v=a.vertices[i];auto& dest=vertices[i];
+   float p[3]={};
+   for(int j=0;j<4;j++)if(v.weights[j]>0){
+    if(v.joints[j]>=palette.size())return 0;
+    auto& m=palette[v.joints[j]].v;
+    for(int k=0;k<3;k++){
+     const float* row=&m[k*4];
+     p[k]+=v.weights[j]*(row[0]*v.position[0]+row[1]*v.position[1]+row[2]*v.position[2]+row[3]);
+    }
+   }
+   for(int k=0;k<3;k++)dest.p[k]=world.m[k]*p[0]+world.m[k+4]*p[1]+world.m[k+8]*p[2]+world.m[k+12];
+   memcpy(dest.uv,v.uv,sizeof(dest.uv));
+  }
+  return true;
 }
 }
 // EffectiveVrHandsPoseOffset and the two per-hand offsets in vr_hands.cpp.
@@ -53,6 +76,7 @@ extern "C" __attribute__((visibility("default"))) void BMVRGlovePose238(const fl
  if(!memcmp(next,offsets238,sizeof next))return;
  memcpy(offsets238,next,sizeof next);
  for(auto &row:handCache)for(auto &h:row)h.pose=-1;
+ memset(solved291,0,sizeof solved291);
  ++geometry43;
 }
 // Called by the client before any mesh/point lookups for the stereo pair.
@@ -65,6 +89,7 @@ extern "C" __attribute__((visibility("default"))) void BMVRGlovesV191(float scal
   if(rebuild)h=Hand{};
   else h.pose=-1;
  }
+ memset(solved291,0,sizeof solved291);
  ++geometry43;scale43=scale;roll43=roll;model191=model;
 }
 extern "C" __attribute__((visibility("default"))) void BMVRGlovesV43(float scale,float roll){
@@ -73,7 +98,7 @@ extern "C" __attribute__((visibility("default"))) void BMVRGlovesV43(float scale
 static int buildHand29(int pose,const char* dir,int hev,int side,float trigger,float grip,BmvrMesh* output,float thumb,float swing,
         const bmvr29::Tune &t,float amount,const bmvr31::Tune &t31=bmvr31::Tune{},const bmvr31::Fingers *stock=nullptr,const float *joints231=nullptr){
  if(!dir||!*dir||!output||unsigned(side)>1)return 0;
- auto& h=handCache[!!hev][side];
+ auto& h=handCache[!!hev][side];solved291[!!hev][side]=nullptr;
  auto& a=h.asset;
  if(!h.tried){
   h.tried=true;
@@ -129,21 +154,7 @@ static int buildHand29(int pose,const char* dir,int hev,int side,float trigger,f
   if(joints231)memcpy(h.fingers231,joints231,sizeof(h.fingers231));
   h.pose=pose;
   // Original glove-only roll and correction, expressed in controller space.
-  auto world=controllerWorld(side);
-  for(size_t i=0;i<a.vertices.size();i++){
-   const auto& v=a.vertices[i];auto& dest=h.vertices[i];
-   float p[3]={};
-   for(int j=0;j<4;j++)if(v.weights[j]>0){
-    if(v.joints[j]>=h.palette.size())return 0;
-    auto& m=h.palette[v.joints[j]].v;
-    for(int k=0;k<3;k++){
-     const float* row=&m[k*4];
-     p[k]+=v.weights[j]*(row[0]*v.position[0]+row[1]*v.position[1]+row[2]*v.position[2]+row[3]);
-    }
-   }
-   for(int k=0;k<3;k++)dest.p[k]=world.m[k]*p[0]+world.m[k+4]*p[1]+world.m[k+8]*p[2]+world.m[k+12];
-   memcpy(dest.uv,v.uv,sizeof(dest.uv));
-  }
+  if(!skin289(a,h.palette,side,h.vertices))return 0;
   h.trigger=trigger;h.grip=grip;h.thumb=thumb;h.swing=swing;
  }
  *output={h.vertices.data(),a.indices.data(),int(h.vertices.size()),int(a.indices.size())};
@@ -222,6 +233,8 @@ int nativeCell(const char* model,const char* name,BmvrCell* cell){
 
 #include "native_parts.inc"
 #include "native_grip26.inc"
+#include "prop290.inc"
+#include "surface291.inc"
 
 #include "glove29.inc"
 
@@ -231,3 +244,4 @@ int nativeCell(const char* model,const char* name,BmvrCell* cell){
 #include "clip113.inc"
 
 #include "skin166.inc"
+#include "wrist268.inc"

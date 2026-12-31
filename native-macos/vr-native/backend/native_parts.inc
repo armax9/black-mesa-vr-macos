@@ -27,10 +27,10 @@ static Weld103 welded103[10];
 int partMesh(const char *dir,int id,BmvrPartMesh *out){
  static_assert(ReloadGhost::kXbowMag==bmvr151::magazine,"part order changed");
  if(!dir||!*dir||!out)return 0;
- if(id==bmvr151::emptyMesh)id=ReloadGhost::kCount;
+ if(id==bmvr151::emptyMesh)id=ReloadGhost::kMeshCount;
  else if(unsigned(id)>=ReloadGhost::kCount)return 0;
  struct Part {bool loaded=false;std::vector<BmvrPartVertex> mesh;std::vector<uint16_t> indices;};
- static Part cache[ReloadGhost::kCount+1];
+ static Part cache[ReloadGhost::kMeshCount+1];
  auto &part=cache[id];
  if(!part.loaded){
   part.loaded=true;

@@ -1,3 +1,19 @@
+# Native macOS Alpha 3
+
+Native build 351 brings the [Hands-On Update](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/tag/stable-26768221.11) and [its .12 fixes](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/tag/stable-26768221.12) to Apple Silicon through [bms_osx](https://github.com/Yash-Singh1/bms_osx), Metal and MoltenVR.
+
+## What changed since Alpha 2
+
+- **Picking things up.** Point at an item and pull the trigger. Bring health or batteries to your chest, and ammo to your shoulder or hip. Hold an item in each hand or use your free hand while keeping your gun out. Heavy props can take both hands to move.
+- **Interacting with the world.** Open supported doors by their handles, operate train levers, press switches, turn valves and break glass. The visible hand now stops at button faces and charger panels. The tracked hand still determines when a press registers.
+- **Weapons.** Take ammo from compatible weapons, manage dropped magazines, use dynamic holsters and choose when a new weapon goes straight into your hand. Updated weapon switching, manual reloads and the crossbow.
+- **Hands and HUD.** Updated glove contact, controller hints, left-handed labels, wrist indicators, hazard icons and low-health feedback.
+- **Rendering and audio.** Updated stereo sun shadows, water, particles, window focus and map transitions. VR disables motion blur. Glass sounds originate at the broken pane. Includes selected [macOS engine fixes](https://github.com/Yash-Singh1/bms_osx/commit/883dc3945efeac261d5a348e228f05afc4d091d2).
+
+## Test scope
+
+Automated checks included scripted inputs on office, Lambda Core and Xen maps, plus 39 standalone checks. The release checklist covers 84 macOS-relevant entries, sometimes only part of an entry. Physical headset comfort, end-to-end campaign play, third-party maps and other controller families still need player testing. If you find a problem, include your map, controller, Mac model and whether it happens in the headset, the mirror or both.
+
 # Native macOS Alpha 2
 
 Changes since [Alpha 1](https://github.com/armax9/black-mesa-vr-macos/releases/tag/macos-v0.1.0-alpha.1). Based on native build 265 with an updated Metal launch setting. The build kit now targets [Black Mesa VR stable-26768221.9](https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr/releases/tag/stable-26768221.9).

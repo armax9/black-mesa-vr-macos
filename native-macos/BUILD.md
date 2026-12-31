@@ -19,7 +19,7 @@ git clone https://github.com/Yash-Singh1/bms_osx.git bms_osx
 git -C bms_osx checkout --detach c9ab102ea0facacade9bb7ce25ca6848ccb86006
 git -C bms_osx submodule update --init --recursive
 git clone https://github.com/Hochgeschwindigkeitsrennfahrer/black-mesa-vr.git references/black-mesa-vr
-git -C references/black-mesa-vr checkout --detach 28b0985b67160606c398cc81fd71d1fd41badd01
+git -C references/black-mesa-vr checkout --detach 5a7f8cccf7689238b420a79429a3741ba399ec1b
 git clone https://github.com/KhronosGroup/OpenXR-SDK.git references/OpenXR-SDK
 git -C references/OpenXR-SDK checkout --detach 24a1f2b92d212501a2b1b8d30ffd53abf55fcfa8
 bash build.sh --prepare

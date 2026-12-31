@@ -6,12 +6,14 @@ extern "C" __attribute__((visibility("default"))) int BMVRJointsV61(int hev,int 
  const float k=hand.asset.sourceUnitScale;
  if(!(k>0) || hand.palette.size()<16 || hand.asset.sourceBoneBind.size()<16)return 0;
  auto world=controllerWorld(side);
+ const auto *custom=solved291[hev][side];
+ const auto &palette=(custom && custom->size()==hand.palette.size())?*custom:hand.palette;
  for (int j = 0; j < 16; ++j)
                 {
                     VrHandMatrix4 pal = VrHandMath::Identity();
                     for (int r = 0; r < 3; ++r)
                         for (int c = 0; c < 4; ++c)
-                            VrHandMath::Set(pal, r, c, hand.palette[static_cast<size_t>(j)].v[r * 4 + c]);
+                            VrHandMath::Set(pal, r, c, palette[static_cast<size_t>(j)].v[r * 4 + c]);
                     const VrHandMatrix4 M = VrHandMath::Multiply(world,
                         VrHandMath::Multiply(pal, hand.asset.sourceBoneBind[static_cast<size_t>(j)]));
                     for (int c = 0; c < 4; ++c)

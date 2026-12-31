@@ -66,8 +66,7 @@ extern "C" int BMVRFrame111(const char *name,int checksum,int slot,int family,fl
     if(!(unit>.0001f && unit<100))return 0;
     std::lock_guard<std::mutex> read(poseAccess);
     PoseEdit::NoteViewmodel(name,checksum);
-    PoseEdit::NoteControllers(family,system120,L4D2VR_ControllerFamilyPrefersAimPose(family),
-        family==L4D2VR_OPENXR_CONTROLLER_FAMILY_KNUCKLES?roll:0.f);
+    PoseEdit::NoteControllers(family,system120,L4D2VR_ControllerFamilyPrefersAimPose(family));
     PoseEdit::NoteHandFrame(slot,slot==Grip,axes,wo,unit,co,f,r,u,39.37007874f);
     return 1;
 }

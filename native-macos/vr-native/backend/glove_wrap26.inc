@@ -1,4 +1,4 @@
-// Imported from vr_hands.cpp and vr_hands.h c29e4ec. See audit/import26.py.
+// stable-26768221.12, vr_hands.cpp. Native clock and explicit new grip.
 struct VrGloveRungXform
 {
     bool valid = false;
@@ -21,12 +21,12 @@ struct VrGloveRungXform
     void WrapGloveOnRung(const VrHandMeshAsset& asset, const std::vector<VrHandMatrixRows3x4>& palette,
         VrHandMatrix4& world, bool rightHand, const Vector& rung, const Vector& rungAxis, bool eitherWay,
         float rollDeg, float tiltDeg, VrGloveRungXform& xf, const Vector& wheelAxis = Vector(0.f, 0.f, 0.f),
-        float shiftKnuckles = 0.f, float shiftWrist = 0.f, bool newGrip=false)
+        float shiftKnuckles = 0.f, float shiftWrist = 0.f, bool newGrip=false, bool palmDown = false, const Vector* leafFace = nullptr)
     {
         const char* suf = rightHand ? "r" : "l";
         auto idx = [&](const char* base) { return FindNameIndex(asset.jointNames, std::string(base) + suf); };
         static const VrHandMeshAsset* s_asset[2] = { nullptr, nullptr };
-        static int s_j[2][5];
+        static int s_j[2][6];
         const int h = rightHand ? 1 : 0;
         if (s_asset[h] != &asset)
         {
@@ -36,9 +36,10 @@ struct VrGloveRungXform
             s_j[h][2] = idx("finger_middle_0_");
             s_j[h][3] = idx("finger_middle_1_");
             s_j[h][4] = idx("finger_middle_2_");
+            s_j[h][5] = idx("wrist_");
         }
-        Vector p[5];
-        for (int k = 0; k < 5; ++k)
+        Vector p[6];   // 5: the wrist (the glove's own origin is at its fingertips)
+        for (int k = 0; k < 6; ++k)
             if (!GloveJointWorld(asset, palette, world, s_j[h][k], p[k]))
                 return;
         Vector a = p[0] - p[1];
@@ -49,8 +50,12 @@ struct VrGloveRungXform
         {
             static float s_sign[2] = { 1.f, 1.f };
             static uint32_t s_seenMs[2] = { 0, 0 };
+            static Vector s_axis[2];   // the bar as held last time (signed)
             const uint32_t nowMs = uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
             const float d = a.Dot(rungAxis);
+            // A lever's bar (no wheel axis) turns in the fist while the wrist may stay: the hand keeps the way round
+            // it took hold, following the bar. Picked by the wrist it turned over halfway through a pull (freezer lever).
+            const bool lever = wheelAxis.LengthSqr() < 0.25f;
             if (!eitherWay)
                 s_seenMs[h] = 0;
             else
@@ -58,11 +63,14 @@ struct VrGloveRungXform
                 const bool fresh = newGrip || !s_seenMs[h] || nowMs - s_seenMs[h] > 250;
                 freshGrab = fresh;
                 if (fresh)
-                    s_sign[h] = d >= 0.f ? 1.f : -1.f;
+                    s_sign[h] = d >= (palmDown ? -0.7f : 0.f) ? 1.f : -1.f;
+                else if (lever || palmDown)
+                    s_sign[h] = s_axis[h].Dot(rungAxis) >= 0.f ? 1.f : -1.f;
                 else if (s_sign[h] * d < -0.25f)
                     s_sign[h] = -s_sign[h];
                 s_seenMs[h] = nowMs ? nowMs : 1;
                 axis = rungAxis * s_sign[h];
+                s_axis[h] = axis;
             }
         }
         // Curl centre: circumcentre of the middle finger's joints.
@@ -137,6 +145,27 @@ struct VrGloveRungXform
             if (VectorNormalize(hk) > 1e-3f)
                 turnR(hk, tiltDeg);
         }
+        // A fist on a leaf's handle that turns with the controller (VR::HeldLeafFace): the arm stays on this side of the leaf.
+        if (leafFace)
+        {
+            // From the wrist joint: by the glove's origin (its fingertips) the arm was read backwards, and turned to the
+            // far side of the leaf (fence gate, user 2026-12-28).
+            const Vector q = p[5] - c;
+            Vector arm(R[0][0] * q.x + R[0][1] * q.y + R[0][2] * q.z, R[1][0] * q.x + R[1][1] * q.y + R[1][2] * q.z,
+                R[2][0] * q.x + R[2][1] * q.y + R[2][2] * q.z);
+            arm -= axis * arm.Dot(axis);
+            auto round = [&](const Vector& v) { return atan2f(axis.Dot(CrossProduct(*leafFace, v)), leafFace->Dot(v)) * 57.29578f; };
+            const float at = round(arm);
+            // Counted toward the leaf's free edge: past it there is no leaf, so the arm of a player standing at the
+            // edge may come from a little behind. Followed past half a turn: near straight behind, the clamp jumped
+            // from one side to the other (fence gate, user 2026-12-24).
+            constexpr float kArmHinge = -80.f, kArmEdge = 120.f;
+            const float side = round(leafFace[1]) < 0.f ? -1.f : 1.f;
+            static float s_armAt[2] = {};
+            const float around = freshGrab ? 0.5f * (kArmHinge + kArmEdge) : s_armAt[h];
+            s_armAt[h] = around + std::remainder(at * side - around, 360.f);
+            turnR(axis, std::clamp(s_armAt[h], kArmHinge, kArmEdge) * side - at);
+        }
         float M[3][4];
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 4; ++j)
@@ -146,8 +175,10 @@ struct VrGloveRungXform
         // rim and turns with it. The glove's pose found at the grab is kept
         // in the rim's frame (along the rim, wheel axis) for the whole hold,
         // so twisting the controller during a turn cannot flip it; a new
-        // grab (hand over hand) takes the controller's pose again. Levers:
-        // no wheel axis, the glove follows the controller as before.
+        // grab (hand over hand) takes the controller's pose again. Door
+        // handles the same way: LadderRungGrip gives the door's face normal as
+        // the axis (roll / tilt grip tuning shows at the next grab). Levers:
+        // no axis, the glove follows the controller as before.
         {
             static float s_rel[2][3][3];
             static bool s_relOk[2] = { false, false };
@@ -208,7 +239,7 @@ struct VrGloveRungXform
             };
             Vector ek = rot((p[0] + p[1]) * 0.5f - c);
             ek -= axis * ek.Dot(axis);
-            Vector ew = rot(Vector(t[0], t[1], t[2]));   // curl centre -> glove origin (wrist)
+            Vector ew = rot(Vector(t[0], t[1], t[2]));   // curl centre -> glove origin (at the fingertips; the tuned shifts go by it)
             ew -= axis * ew.Dot(axis);
             if (VectorNormalize(ek) > 1e-3f)
             {

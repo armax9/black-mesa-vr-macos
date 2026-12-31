@@ -7,7 +7,7 @@ void clear29(){
     for(auto &r:output29)r.command=0;
 }
 }
-extern "C" __attribute__((visibility("default"))) const bmvr29::Bridge *BMVRButtonsV252(){
+extern "C" __attribute__((visibility("default"))) const bmvr29::Bridge *BMVRButtonsV351(){
     static const bmvr29::Bridge api{
         [](const bmvr29::Request *v){
             std::lock_guard<std::mutex> lock(shotLock);
@@ -35,4 +35,11 @@ extern "C" __attribute__((visibility("default"))) const bmvr29::Bridge *BMVRButt
         }
     };
     return &api;
+}
+
+extern "C" __attribute__((visibility("default"))) float BMVRTilt284(int index){
+    std::lock_guard<std::mutex> lock(shotLock);
+    const bmvr29::Reply *last=nullptr;
+    for(const auto &r:output29)if(r.command>0 && (!last || r.command>last->command))last=&r;
+    return index>0 && last && last->rail.index==index?last->rail.pose*44.f-22.f:-22.f;
 }

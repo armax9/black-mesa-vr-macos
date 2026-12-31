@@ -10,7 +10,7 @@ void clear35(){
     for(auto &r:output35)r.command=0;
 }
 }
-extern "C" __attribute__((visibility("default"))) const bmvr35::Bridge *BMVRHoldV263(){
+extern "C" __attribute__((visibility("default"))) const bmvr35::Bridge *BMVRHoldV327(){
     static const bmvr35::Bridge api{
         [](const bmvr35::Request *v){
             std::lock_guard<std::mutex> lock(shotLock);

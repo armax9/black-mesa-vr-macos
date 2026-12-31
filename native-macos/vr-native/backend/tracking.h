@@ -46,6 +46,8 @@ inline BmvrTracking collectTracking(const L4D2VROpenXrInputStateDesc& f,const Bm
   memcpy(p.q,pointing.orientation,sizeof(p.q));
   for(int i=0;i<3;i++)p.p[i]=physical.position[i]-head.p[i];
   BmvrSourceMatrix(p,t.palm[h]);
+  BmvrPose held=p;memcpy(held.q,physical.orientation,sizeof held.q);
+  BmvrSourceMatrix(held,t.grip293[h]);
   for(int i=0;i<3;i++)p.p[i]=pointing.position[i]-head.p[i];
   BmvrSourceMatrix(p,t.aim[h]);
   t.trigger[h]=f.rawHands[h].trigger;

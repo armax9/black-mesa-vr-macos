@@ -1,8 +1,8 @@
 // Reuse the upstream dominant-joint, welded mesh parser directly. Only the
-// current two selection buffers are retained by the native adapter.
+// current two selection buffers and two held shapes are retained by the native adapter.
 #include "../../bms_osx/public/sourcevr/bmvr_pick104.h"
 extern "C" __attribute__((visibility("default"))) int BMVRPickup104(const char *dir,int slot,const char *model,bmvr104::Source *out){
-    if(!dir||!*dir||unsigned(slot)>1||!out||!bmvr104::path(model))return 0;
+    if(!dir||!*dir||unsigned(slot)>3||!out||!bmvr104::path(model))return 0;
     static_assert(BmHands::kPickupMaxBones==64,"BMVR pickup palette");
     struct Cache {
         std::string name;
@@ -13,7 +13,7 @@ extern "C" __attribute__((visibility("default"))) int BMVRPickup104(const char *
         uint64_t generation=0;
         bool posed=false;
     };
-    static Cache cache[2];
+    static Cache cache[4];
     auto &c=cache[slot];
     if(c.name!=model){
         c.name=model;c.bones=0;c.vertices.axis=0;

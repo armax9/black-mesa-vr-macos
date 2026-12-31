@@ -14,7 +14,7 @@ static bool joints29(Hand &hand,int side,bmvr29::Joint &out){
         if(!point(j[f][0],k))return false;
         knuckles=knuckles+k;
     }
-    Vector tip=c+(c-b)*.9f;
+    Vector tip=c+(c-b)*1.3f; // .12 tip at the nail, as in PhysicalButtonStep
     Vector palm=wrist*.4f+knuckles*(.6f/4.f);
     if(!(tip.Length()<15 && palm.Length()<15))return false;
     out={{tip.x,tip.y,tip.z},{palm.x,palm.y,palm.z}};

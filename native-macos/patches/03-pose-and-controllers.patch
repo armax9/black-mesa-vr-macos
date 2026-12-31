@@ -1,25 +1,75 @@
+diff --git a/src/vr_controller_candidates.inc b/src/vr_controller_candidates.inc
+new file mode 100644
+index 0000000..1a4be6c
+--- /dev/null
++++ b/src/vr_controller_candidates.inc
+@@ -0,0 +1,42 @@
++    bool TextHas(const char* s, const char* needle) { return s && L4D2VR_TextContainsI(s, needle); }
++    std::vector<std::string> Candidates(uint32_t family, const char* sys, int hand)
++    {
++        const std::string side = hand ? "right" : "left";
++        std::vector<std::string> c;
++        if (TextHas(sys, "PlayStation") || TextHas(sys, "PS VR2"))
++            c.push_back("playstation_vr2_sense_" + side);
++        switch (family)
++        {
++        case L4D2VR_OPENXR_CONTROLLER_FAMILY_TOUCH:
++            if (TextHas(sys, "Pro"))
++                c.push_back("oculus_quest_pro_controller_" + side);
++            if (TextHas(sys, "Quest 3") || TextHas(sys, "Plus"))
++                c.push_back("oculus_quest_plus_controller_" + side);
++            if (TextHas(sys, "Rift S"))
++                c.push_back("oculus_rifts_controller_" + side);
++            else if (TextHas(sys, "Rift"))
++                c.push_back("oculus_cv1_controller_" + side);
++            if (TextHas(sys, "Pico"))
++            {
++                c.push_back("pico_4_ultra_controller_" + side);
++                c.push_back("pico_4_controller_" + side);
++            }
++            c.push_back("oculus_quest2_controller_" + side);
++            c.push_back("oculus_quest_plus_controller_" + side);
++            break;
++        case L4D2VR_OPENXR_CONTROLLER_FAMILY_KNUCKLES:
++            c.push_back("valve_controller_knu_1_0_" + side);
++            c.push_back("valve_controller_knu_ev2_0_" + side);
++            break;
++        case L4D2VR_OPENXR_CONTROLLER_FAMILY_VIVE:
++            c.push_back("vr_controller_vive_1_5");
++            break;
++        case L4D2VR_OPENXR_CONTROLLER_FAMILY_FRAME:
++            // SteamVR drivers/frame_controller/resources/rendermodels.
++            c.push_back("frame_controller_" + side);
++            break;
++        default:
++            break;
++        }
++        return c;
++    }
 diff --git a/src/vr_controller_models.cpp b/src/vr_controller_models.cpp
-index 24b4c7b..f27a84d 100644
+index f912153..b8323b9 100644
 --- a/src/vr_controller_models.cpp
 +++ b/src/vr_controller_models.cpp
-@@ -1,11 +1,16 @@
+@@ -1,5 +1,6 @@
  #include "vr_controller_models.h"
  
 +#if !defined(BMVR_NATIVE_PICTURES)
  #include "game.h"
  #include "openxr_bridge_protocol.h"
- 
+ #include "vr_button_map.h"
+@@ -7,6 +8,11 @@
  #include <Windows.h>
  #include <wincodec.h>
  
 +#else
 +#include "openxr_bridge_protocol.h"
 +#include "controller_platform174.h"
++#include "vr_button_map.h"
 +#endif
  #include <algorithm>
+ #include <array>
  #include <atomic>
- #include <cmath>
-@@ -155,6 +160,9 @@ namespace
+@@ -157,6 +163,9 @@ namespace
  
      bool ReadFile(const fs::path& path, std::string& out)
      {
@@ -29,7 +79,7 @@ index 24b4c7b..f27a84d 100644
          std::ifstream f(path, std::ios::binary);
          if (!f)
              return false;
-@@ -183,6 +191,7 @@ namespace
+@@ -185,6 +194,7 @@ namespace
      }
  
      // ---- Where the models are ----
@@ -37,12 +87,20 @@ index 24b4c7b..f27a84d 100644
      fs::path FromVrPath(const std::string& s)
      {
          std::string p = s;
-@@ -242,49 +251,10 @@ namespace
+@@ -244,8 +254,7 @@ namespace
          return out;
      }
  
 -    bool TextHas(const char* s, const char* needle) { return s && L4D2VR_TextContainsI(s, needle); }
 -
++    bool TextHas(const char*, const char*);
+     // Windows Mixed Reality (Reverb G2 and the others): Windows keeps the headset's own controller models in
+     // %LOCALAPPDATA%/Microsoft/Windows/OpenVR/controller_<ids>_<n>/controller.json (SteamVR layout). Used when the system
+     // name says so, or without a name when its OpenXR runtime is the active one. The left one has the X / Y buttons, the
+@@ -280,47 +289,10 @@ namespace
+         return {};
+     }
+ 
 -    std::vector<std::string> Candidates(uint32_t family, const char* sys, int hand)
 -    {
 -        const std::string side = hand ? "right" : "left";
@@ -91,7 +149,7 @@ index 24b4c7b..f27a84d 100644
  
      // Model parts per button. Several names: models differ (A/X, grip/squeeze, stick/pad).
      const std::vector<const char*>& PartNames(int part, int hand)
-@@ -333,6 +303,7 @@ namespace
+@@ -369,6 +341,7 @@ namespace
          std::string bytes;
          if (!ReadFile(path, bytes) || bytes.size() < 8)
              return false;
@@ -99,7 +157,7 @@ index 24b4c7b..f27a84d 100644
          IWICImagingFactory* factory = nullptr;
          IWICStream* stream = nullptr;
          IWICBitmapDecoder* decoder = nullptr;
-@@ -363,6 +334,9 @@ namespace
+@@ -399,6 +372,9 @@ namespace
          if (stream) stream->Release();
          if (factory) factory->Release();
          return ok;
@@ -109,7 +167,7 @@ index 24b4c7b..f27a84d 100644
      }
  
      struct Tri
-@@ -388,6 +362,9 @@ namespace
+@@ -425,6 +401,9 @@ namespace
          auto it = m.texIndex.find(key);
          if (it != m.texIndex.end())
              return it->second;
@@ -119,7 +177,7 @@ index 24b4c7b..f27a84d 100644
          Texture t;
          const int idx = DecodePng(path, t) ? static_cast<int>(m.textures.size()) : -1;
          if (idx >= 0)
-@@ -421,6 +398,9 @@ namespace
+@@ -458,6 +437,9 @@ namespace
      bool LoadObj(Mesh& m, const fs::path& dir, const std::string& file, int part)
      {
          std::string text;
@@ -129,7 +187,7 @@ index 24b4c7b..f27a84d 100644
          if (!ReadFile(dir / file, text))
              return false;
          std::vector<float> v, vt;
-@@ -433,13 +413,16 @@ namespace
+@@ -470,13 +452,16 @@ namespace
              if (!eol)
                  eol = end;
              std::string line(p, eol);
@@ -147,7 +205,7 @@ index 24b4c7b..f27a84d 100644
                  v.push_back(x); v.push_back(y); v.push_back(z);
                  if (part >= 0)
                  {
-@@ -451,6 +434,9 @@ namespace
+@@ -488,6 +473,9 @@ namespace
              {
                  float s = 0, t = 0;
                  std::sscanf(line.c_str() + 2, "%f %f", &s, &t);
@@ -157,7 +215,7 @@ index 24b4c7b..f27a84d 100644
                  vt.push_back(s); vt.push_back(t);
              }
              else if (line.rfind("mtllib", 0) == 0)
-@@ -460,7 +446,13 @@ namespace
+@@ -497,7 +485,13 @@ namespace
                  const size_t e = name.find_last_not_of(" \t\r");
                  if (b != std::string::npos)
                  {
@@ -171,27 +229,64 @@ index 24b4c7b..f27a84d 100644
                      if (!png.empty())
                          tex = LoadTexture(m, dir / png);
                  }
-@@ -501,6 +493,9 @@ namespace
-                         }
+@@ -539,6 +533,9 @@ namespace
                      }
                      t.tex = tex;
+                     t.part = part;
 +#ifdef BMVR_NATIVE_PICTURES
 +                    if (m.tris.size()>=250000) return false;
 +#endif
                      m.tris.push_back(t);
                  }
              }
-@@ -710,6 +705,9 @@ namespace
-             {
-                 const fs::path dir = root / name;
-                 const fs::path json = dir / (name + ".json");
+@@ -808,15 +805,44 @@ namespace
+ 
+     bool LoadHand(const std::vector<fs::path>& roots, const std::vector<std::string>& names,
+         const char* systemName, int hand,
+-        bmvr::ctlmodel::HandModel& hm)
++        bmvr::ctlmodel::HandModel& hm
 +#ifdef BMVR_NATIVE_PICTURES
-+                if (!bmvr174::local(root,name + "/" + name + ".json")) continue;
++        ,int family
 +#endif
-                 if (!fs::exists(json, ec))
-                     continue;
-                 JVal j;
-@@ -802,12 +800,17 @@ namespace
++        )
+     {
+         std::error_code ec;
+         std::vector<fs::path> files;
++#ifndef BMVR_NATIVE_PICTURES
+         if (const fs::path wmr = WmrModelJson(systemName, hand); !wmr.empty())
+             files.push_back(wmr);
++#else
++        if(family==L4D2VR_OPENXR_CONTROLLER_FAMILY_HP_G2){
++            // User-supplied WMR model folders under a native root. Never scan
++            // unrelated folders or follow links to files outside the model.
++            for(const auto &root:roots){
++                std::error_code err;
++                for(fs::directory_iterator it(root,err),end; !err && it!=end;it.increment(err)){
++                    auto dir=it->path().filename();
++                    if(dir.string().rfind("controller_",0)!=0 ||
++                       !bmvr174::local(root,dir/"controller.json"))continue;
++                    JVal j;
++                    if(!ParseJsonFile(root/dir/"controller.json",j))continue;
++                    const JVal *c=j.get("components");
++                    if(!c || c->t!=JVal::Obj)continue;
++                    bool left=c->get("X") || c->get("Y"),right=c->get("A") || c->get("B");
++                    if(left!=right && left==(hand==0))files.push_back(root/dir/"controller.json");
++                }
++            }
++        }
++#endif
+         for (const std::string& name : names)
+             for (const fs::path& root : roots)
+-                if (const fs::path json = root / name / (name + ".json"); fs::exists(json, ec))
++                if (const fs::path json = root / name / (name + ".json");
++#ifdef BMVR_NATIVE_PICTURES
++                    bmvr174::local(root,name + "/" + name + ".json") &&
++#endif
++                    fs::exists(json, ec))
+                     files.push_back(json);
+         for (const fs::path& json : files)
+         {
+@@ -915,11 +941,13 @@ namespace
          return false;
      }
  
@@ -200,23 +295,29 @@ index 24b4c7b..f27a84d 100644
      std::shared_ptr<const bmvr::ctlmodel::Models> g_Current;
      std::string g_RequestedKey;
      std::atomic<int> g_Generation{ 0 };
+     std::atomic<int> g_Loads{ 0 };       // running
 +#endif
+ }
+ 
+ int bmvr::ctlmodel::PartOf(uint32_t family, int hand, BindInput input)
+@@ -939,6 +967,9 @@ int bmvr::ctlmodel::PartOf(uint32_t family, int hand, BindInput input)
+     }
  }
  
 +#ifdef BMVR_NATIVE_PICTURES
 +#include "controller_worker174.inc"
 +#else
- void bmvr::ctlmodel::Request(uint32_t family, const char* systemName, int picW, int picH)
+ void bmvr::ctlmodel::Request(uint32_t family, const char* systemName)
  {
      char key[160]{};
-@@ -932,3 +935,5 @@ bool bmvr::ctlmodel::DecodePngFile(const std::string& path, int& w, int& h, std:
+@@ -1033,3 +1064,5 @@ bool bmvr::ctlmodel::DecodePngFile(const std::string& path, int& w, int& h, std:
      px = std::move(t.px);
      return true;
  }
 +
 +#endif
 diff --git a/src/vr_pose_edit.cpp b/src/vr_pose_edit.cpp
-index b6be09f..a68b3f3 100644
+index 878fa95..6deddc3 100644
 --- a/src/vr_pose_edit.cpp
 +++ b/src/vr_pose_edit.cpp
 @@ -1,11 +1,14 @@
@@ -236,17 +337,17 @@ index b6be09f..a68b3f3 100644
  
  #include <cmath>
  #include <cstdio>
-@@ -275,6 +278,9 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+@@ -306,6 +309,9 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
  
          void LoadDefaults()
          {
 +#ifdef BMVR_STANDALONE_HANDS
-+            bmvr::clearFlare251();
++
 +#endif
              g_File.clear();
              std::istringstream in(kDefaultPoses);
              int n = 0, bad = 0;
-@@ -432,7 +438,10 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+@@ -415,7 +421,10 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
          void LoadFrames()
          {
              g_FramesLoaded = true;
@@ -258,7 +359,7 @@ index b6be09f..a68b3f3 100644
              std::string line;
              while (in && std::getline(in, line))
              {
-@@ -459,9 +468,19 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+@@ -442,9 +451,19 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
          void WriteFrames()
          {
              const std::string path = bmvr::VrFilePath("hand_frames.txt");
@@ -278,7 +379,7 @@ index b6be09f..a68b3f3 100644
                  if (!out)
                      return;
                  out << kFramesHeader;
-@@ -483,7 +502,11 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
+@@ -466,7 +485,11 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
                          out << buf;
                      }
              }
@@ -290,75 +391,3 @@ index b6be09f..a68b3f3 100644
          }
  
          bool Near(const Frame& a, const Frame& b, float dt, float dr)
-@@ -502,6 +525,22 @@ v_squeak@03589e92 grip R_Thumb3 0 0 -4.5
- 
-     void NoteControllers(uint32_t family, const char* systemName, bool aimPose, float indexRoll);
- 
-+#ifdef BMVR_STANDALONE_HANDS
-+    extern "C" __attribute__((visibility("default"))) unsigned BMVRFlare251(float *out,unsigned count)
-+    {
-+        if (!out || count != sizeof(kFlareRows)/sizeof(kFlareRows[0]))
-+            return 0;
-+        std::lock_guard<std::mutex> lock(g_Lock);
-+        CheckFile();
-+        unsigned mask=0;
-+        for (unsigned i=0; i<count; ++i)
-+            if (std::isfinite(*kFlareRows[i].value)) {
-+                out[i]=*kFlareRows[i].value;
-+                mask|=1u<<i;
-+            }
-+        return mask;
-+    }
-+#endif
-     void Poll()
-     {
-         std::lock_guard<std::mutex> lock(g_Lock);
-diff --git a/src/vr_controller_candidates.inc b/src/vr_controller_candidates.inc
-new file mode 100644
-index 0000000..18b6a7f
---- /dev/null
-+++ b/src/vr_controller_candidates.inc
-@@ -0,0 +1,43 @@
-+    bool TextHas(const char* s, const char* needle) { return s && L4D2VR_TextContainsI(s, needle); }
-+
-+    std::vector<std::string> Candidates(uint32_t family, const char* sys, int hand)
-+    {
-+        const std::string side = hand ? "right" : "left";
-+        std::vector<std::string> c;
-+        if (TextHas(sys, "PlayStation") || TextHas(sys, "PS VR2"))
-+            c.push_back("playstation_vr2_sense_" + side);
-+        switch (family)
-+        {
-+        case L4D2VR_OPENXR_CONTROLLER_FAMILY_TOUCH:
-+            if (TextHas(sys, "Pro"))
-+                c.push_back("oculus_quest_pro_controller_" + side);
-+            if (TextHas(sys, "Quest 3") || TextHas(sys, "Plus"))
-+                c.push_back("oculus_quest_plus_controller_" + side);
-+            if (TextHas(sys, "Rift S"))
-+                c.push_back("oculus_rifts_controller_" + side);
-+            else if (TextHas(sys, "Rift"))
-+                c.push_back("oculus_cv1_controller_" + side);
-+            if (TextHas(sys, "Pico"))
-+            {
-+                c.push_back("pico_4_ultra_controller_" + side);
-+                c.push_back("pico_4_controller_" + side);
-+            }
-+            c.push_back("oculus_quest2_controller_" + side);
-+            c.push_back("oculus_quest_plus_controller_" + side);
-+            break;
-+        case L4D2VR_OPENXR_CONTROLLER_FAMILY_KNUCKLES:
-+            c.push_back("valve_controller_knu_1_0_" + side);
-+            c.push_back("valve_controller_knu_ev2_0_" + side);
-+            break;
-+        case L4D2VR_OPENXR_CONTROLLER_FAMILY_VIVE:
-+            c.push_back("vr_controller_vive_1_5");
-+            break;
-+        case L4D2VR_OPENXR_CONTROLLER_FAMILY_FRAME:
-+            // SteamVR drivers/frame_controller/resources/rendermodels.
-+            c.push_back("frame_controller_" + side);
-+            break;
-+        default:
-+            break;
-+        }
-+        return c;
-+    }

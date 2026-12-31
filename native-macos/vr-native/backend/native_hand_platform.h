@@ -23,6 +23,9 @@ inline std::filesystem::path BaseAssets63(){
  if(root && *root)return std::filesystem::path(root);
  return p.parent_path()/"bms";
 }
+inline constexpr bool g_ArmClip=true;
+inline constexpr float g_ArmClipCuff=1.7f;
+inline bool ModArmRig(){return IsBlueShift() || IsAzureSheepReborn() || IsBmMilitary();}
 inline constexpr float g_GunHandCuff=1.5f,g_GunHandStumpWidth=.7f;
 }
 namespace Game {

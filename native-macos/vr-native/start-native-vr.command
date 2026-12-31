@@ -24,7 +24,7 @@ unset BMVR_AUTHOR_DEFAULTS
 if [[ "${1:-}" == "--author-defaults" ]]; then
  shift
  unset BMVR_WINDOWS_CONFIG
- export BMVR_AUTHOR_DEFAULTS="stable-26768221.9"
+ export BMVR_AUTHOR_DEFAULTS="stable-26768221.12"
  export BMVR_NATIVE_SETTINGS="$root/author-settings.cfg"
  export BMVR_NATIVE_BINDS="$root/author-bindings.cfg"
  export BMVR_HAND_PROFILE="$root/author-hand-poses.txt"
@@ -62,4 +62,4 @@ done
 if [[ "$use_fragment_wait" == 1 ]]; then
  set -- +mtl_fence_stage 1 "$@"
 fi
-exec "$game/bms_mac.sh" -metal -vr -novid -windowed -w 1600 -h 900 -condebug +vr_first_person_uses_world_model 0 +r_drawviewmodel 1 +vr_render_hud_in_world 1 "$@"
+exec "$game/bms_mac.sh" -metal -vr -novid -windowed -w 1600 -h 900 +vr_first_person_uses_world_model 0 +r_drawviewmodel 1 +vr_render_hud_in_world 1 "$@"

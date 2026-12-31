@@ -1,9 +1,12 @@
 #include "../../bms_osx/public/sourcevr/bmvr_hands17.h"
 #include "vr_clip_hand_poses.h"
 #include "pose114.inc"
+#include "vr_pack_grips.h"
 extern "C" __attribute__((visibility("default"))) int BMVRClip114(int id,int blue,BmvrClipPose *p){
-    if(!p||unsigned(id)>=ClipHandPose::kCount||unsigned(blue)>1)return 0;
-    const auto &pose=ClipHandPose::campaignPose(id,blue!=0);
+    if(!p||unsigned(id)>=ClipHandPose::kCount||unsigned(blue)>2)return 0;
+    const auto &pose=blue==2 && id==ClipHandPose::kXbowMag?PackGrips::kXbowMag:
+        blue==2 && id==ClipHandPose::kRpgRocket?PackGrips::kRpgRocket:
+        ClipHandPose::campaignPose(id,blue==1);
     *p={pose.objectBone,pose.object,pose.fingers};return 1;
 }
 namespace {
@@ -76,7 +79,7 @@ extern "C" __attribute__((visibility("default"))) const BmvrRimAPI26 *BMVRRimV26
     };
     return &api;
 }
-extern "C" __attribute__((visibility("default"))) const BmvrRimAPI27 *BMVRRimV27(){
+extern "C" __attribute__((visibility("default"))) const BmvrRimAPI27 *BMVRRimV289(){
     static const BmvrRimAPI27 api{
         [](const BmvrWheel27 *v){
             std::lock_guard<std::mutex> lock(shotLock);

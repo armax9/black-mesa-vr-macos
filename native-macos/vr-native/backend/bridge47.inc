@@ -7,7 +7,7 @@ void clear47(){
     for(auto &r:output47)r.command=0;
 }
 }
-extern "C" __attribute__((visibility("default"))) const bmvr47::Bridge *BMVRPickV47(){
+extern "C" __attribute__((visibility("default"))) const bmvr47::Bridge *BMVRPickV338(){
     static const bmvr47::Bridge api{
         [](const bmvr47::Request *v){
             std::lock_guard<std::mutex> lock(shotLock);

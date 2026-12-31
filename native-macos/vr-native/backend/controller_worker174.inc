@@ -22,7 +22,7 @@ class Pictures174 {
                 auto roots=ModelRoots();
                 for(int h=0;h<2 && !roots.empty();h++){
                     auto names=Candidates(f,sys.c_str(),h);
-                    LoadHand(roots,names,h,bmvr174::width,bmvr174::height,next->hand[h]);
+                    LoadHand(roots,names,sys.c_str(),h,next->hand[h],f);
                 }
             }catch(...){next.reset();}
             lock.lock();
@@ -35,8 +35,8 @@ public:
         wake.notify_one();
         if(thread.joinable())thread.join();
     }
-    int fetch(int f,int h,int known,bmvr174::Picture *out){
-        if(h<0||h>1||f<0||!out)return 0;
+    int fetch(int f,int h,int known,bmvr174::Picture *out,bmvr174::Holo293 *shape=nullptr){
+        if(h<0||h>1||f<0||(!out && !shape))return 0;
         char s[64];controllerSystem174(s);
         std::shared_ptr<bmvr::ctlmodel::Models> current;
         int id;
@@ -53,6 +53,24 @@ public:
             current=result;
         }
         const auto &m=current->hand[h];
+        if(shape){
+            // Pin this immutable generation even if the worker has been asked for a different family.
+            static thread_local std::shared_ptr<const bmvr::ctlmodel::Models> owner[2];
+            const auto &mesh=m.holo;
+            if(!m.gripKnown || mesh.indices.empty() || mesh.indices.size()%3 || mesh.indices.size()>600000 ||
+               mesh.verts.empty() || mesh.verts.size()>200000)return 0;
+            owner[h]=current;
+            static_assert(sizeof(mesh.verts[0])==sizeof(*shape->vertices),"controller mesh layout");
+            shape->vertices=reinterpret_cast<const bmvr174::Holo293::Vertex*>(mesh.verts.data());
+            shape->indices=mesh.indices.data();
+            shape->count=int(mesh.verts.size());shape->ni=int(mesh.indices.size());
+            memcpy(shape->first,mesh.first,sizeof shape->first);
+            memcpy(shape->length,mesh.count,sizeof shape->length);
+            memcpy(shape->centre,mesh.centre,sizeof shape->centre);
+            memcpy(shape->radius,mesh.radius,sizeof shape->radius);
+            return id;
+        }
+        if(!out)return 0;
         const auto &pic=m.picture;
         static_assert(bmvr174::parts==int(kPartCount),"controller part count");
         if(pic.px.size()*sizeof(uint32_t)!=sizeof(out->pixels))return 0;
@@ -66,7 +84,10 @@ public:
     }
 };
 }
+static Pictures174 pictures;
+extern "C" __attribute__((visibility("default"))) int BMVRHolo293(int family,int hand,bmvr174::Holo293 *out){
+    try{return pictures.fetch(family,hand,0,nullptr,out);}catch(...){return 0;}
+}
 extern "C" __attribute__((visibility("default"))) int BMVRPicture174(int f,int h,int known,bmvr174::Picture *out){
-    static Pictures174 pictures;
     try{return pictures.fetch(f,h,known,out);}catch(...){return 0;}
 }

@@ -12,6 +12,8 @@ extern "C" __attribute__((visibility("default"))) int BMVRGloveSkin166(
     size_t(mesh->count)!=asset.vertices.size()||size_t(mesh->indicesCount)!=asset.indices.size())return 0;
  const auto &tex=asset.baseColorTextureBytes;
  if(!bmvr166::parse(*skin,tex.data(),tex.size(),geometry43))return 0;
+ const auto *custom=solved291[hev][mirror?0:side];
+ const auto &palette=(custom && custom->size()==source->palette.size())?*custom:source->palette;
  auto world=controllerWorld(mirror?0:side);
  for(int i=0;i<mesh->count;i++){
   out[i].pad=mirror?2:1;
@@ -19,7 +21,7 @@ extern "C" __attribute__((visibility("default"))) int BMVRGloveSkin166(
   float n[3]={};
   for(int j=0;j<4;++j)if(v.weights[j]>0){
    if(v.joints[j]>=source->palette.size())return 0;
-   const auto &m=source->palette[v.joints[j]].v;
+   const auto &m=palette[v.joints[j]].v;
    for(int k=0;k<3;k++){
     const float *row=&m[4*k];
     n[k]+=v.weights[j]*(row[0]*v.normal[0]+row[1]*v.normal[1]+row[2]*v.normal[2]);

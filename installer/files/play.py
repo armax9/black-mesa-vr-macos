@@ -56,7 +56,7 @@ def main(argv):
                       BMVR_NATIVE_BINDS=str(profile/'native-bindings.cfg'),
                       BMVR_HAND_PROFILE=str(profile/'hand_poses.txt'))
     args = [x for x in argv[2:] if x not in ('-disabledxvk', '-forceuid3d9')]
-    defaults = ['-metal', '-vr', '-novid', '-windowed', '-w', '1600', '-h', '900', '-condebug',
+    defaults = ['-metal', '-vr', '-novid', '-windowed', '-w', '1600', '-h', '900',
                 '+vr_first_person_uses_world_model', '0', '+r_drawviewmodel', '1',
                 '+vr_render_hud_in_world', '1']
     if not {'+mtl_fence_stage', '+mtl_fence'}.intersection(args):
